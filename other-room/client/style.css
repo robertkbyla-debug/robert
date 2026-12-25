@@ -1,0 +1,27 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0a14; color: #ece6d6; font: 16px/1.5 "Courier New", monospace; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+
+#menu { position: fixed; left: 6vw; bottom: 8vh; width: min(34rem, 88vw); padding: 1.5rem; background: #0b0a14d9; border: 2px solid #ece6d6; }
+#menu[hidden] { display: none; }
+#menu h1 { margin: 0; font-size: 2.2rem; line-height: 1.1; letter-spacing: -0.04em; }
+#menu p { margin: .75rem 0; }
+#menu fieldset { border: 0; border-top: 1px solid #ece6d666; margin: 1rem 0; padding: .75rem 0 0; }
+#menu legend { padding-right: .75rem; }
+#menu label { display: flex; gap: .6rem; margin: .5rem 0; cursor: pointer; }
+#menu input { accent-color: #f2b872; margin-top: .3rem; }
+#menu-error { color: #ffb199; }
+#menu-error:empty { display: none; }
+
+button { font: inherit; font-weight: bold; color: #0b0a14; background: #ece6d6; border: 2px solid #ece6d6; padding: .35rem 1.1rem; cursor: pointer; }
+button:hover { background: #f2b872; border-color: #f2b872; }
+:focus-visible { outline: 3px solid #f2b872; outline-offset: 3px; }
+button:disabled { opacity: .5; cursor: default; }
+
+#bar { position: fixed; top: 0; left: 0; right: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: 1rem; transition: opacity .6s; }
+#bar[hidden] { display: none; }
+#status { font-size: .85rem; background: #0b0a14b3; padding: .3rem .7rem; }
+#subtitle { position: fixed; left: 50%; bottom: 7vh; transform: translateX(-50%); width: min(46rem, 88vw); margin: 0; text-align: center; font-size: 1.15rem; text-shadow: 2px 2px 0 #0b0a14, -1px -1px 0 #0b0a14; }
+
+body.idle { cursor: none; }
+body.idle #bar:not(:focus-within) { opacity: 0; }

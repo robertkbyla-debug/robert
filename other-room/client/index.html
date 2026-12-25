@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Other Room</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <canvas id="view"></canvas>
+
+  <p id="subtitle" aria-live="polite"></p>
+
+  <main id="menu">
+    <h1>The Other Room</h1>
+    <p>An artist looks at your room every 15 seconds and changes a different one.</p>
+    <fieldset>
+      <legend>Who is the artist?</legend>
+      <label><input type="radio" name="mode" value="demo" checked> <span><b>Demo</b>: simulated, free, nothing leaves this computer</span></label>
+      <label><input type="radio" name="mode" value="live"> <span><b>Live AI</b>: <span id="live-note"></span></span></label>
+    </fieldset>
+    <button id="start">Start</button>
+    <p id="menu-error" role="alert"></p>
+  </main>
+
+  <nav id="bar" hidden>
+    <button id="pause">Pause</button>
+    <button id="fullscreen">Fullscreen</button>
+    <button id="back">Menu</button>
+    <span id="status" role="status"></span>
+  </nav>
+
+  <script type="module" src="/main.js"></script>
+</body>
+</html>
