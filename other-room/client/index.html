@@ -12,12 +12,17 @@
 
   <p id="subtitle" aria-live="polite"></p>
 
+  <form id="talk" hidden>
+    <input id="message" maxlength="300" autocomplete="off" aria-label="Say something to Pim" placeholder="Say something to Pim">
+    <button>Send</button>
+  </form>
+
   <main id="menu">
     <h1>The Other Room</h1>
-    <p>An artist rebuilds your room, then cannot leave it alone. It looks again every 15 seconds.</p>
+    <p>An artist rebuilds your room and keeps changing it. Pim lives there. Wave, click the floor, or talk.</p>
     <fieldset>
       <legend>Who is the artist?</legend>
-      <label><input type="radio" name="mode" value="demo" checked> <span><b>Demo</b>: simulated, free, nothing leaves this computer</span></label>
+      <label><input type="radio" name="mode" value="demo" checked> <span><b>Demo</b>: simulated, free, nothing leaves this computer. Pim knows a few sentences</span></label>
       <label><input type="radio" name="mode" value="live"> <span><b>Live AI</b>: <span id="live-note"></span></span></label>
     </fieldset>
     <button id="start">Start</button>

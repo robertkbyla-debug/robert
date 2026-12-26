@@ -3,13 +3,13 @@ const video = document.createElement('video');
 video.muted = true;
 video.playsInline = true;
 const canvas = document.createElement('canvas');
-canvas.width = 320;
-canvas.height = 240;
+canvas.width = 480;
+canvas.height = 270;
 const context = canvas.getContext('2d', { willReadFrequently: true });
 let stream = null;
 let previous = null;
 
-// Fills a 4:3 canvas from the middle of the video, whatever the webcam's shape.
+// Fills a 16:9 canvas from the middle of the video, whatever the webcam's shape.
 function cover(target, { width, height }) {
   const scale = Math.max(width / video.videoWidth, height / video.videoHeight);
   const w = video.videoWidth * scale, h = video.videoHeight * scale;
@@ -18,27 +18,60 @@ function cover(target, { width, height }) {
 
 export async function openCamera() {
   closeCamera();
-  stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+  stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
   video.srcObject = stream;
   await video.play();
 }
 
 export function closeCamera() {
   stream?.getTracks().forEach((track) => track.stop());
-  stream = previous = null;
+  stream = previous = before = null;
+  swings = [];
   video.srcObject = null;
 }
 
-// The live frame that is projected onto the rebuilt room. It never leaves the page.
-export const PEEK = { width: 160, height: 120 };
+const isLive = () => stream?.getVideoTracks()[0]?.readyState === 'live' && video.videoWidth > 0;
+
+// The live, sharp picture that is projected onto the rebuilt room. It never leaves the page.
+export const LIVE = document.createElement('canvas');
+LIVE.width = 1280;
+LIVE.height = 720;
+const liveContext = LIVE.getContext('2d');
+export function drawLive() {
+  if (!isLive()) return false;
+  cover(liveContext, LIVE);
+  return true;
+}
+
+// How much is moving, where, and whether it swings back and forth like a waving hand. For the character.
 const small = document.createElement('canvas');
-small.width = PEEK.width;
-small.height = PEEK.height;
+small.width = 64;
+small.height = 36;
 const smallContext = small.getContext('2d', { willReadFrequently: true });
-export function peek() {
-  if (stream?.getVideoTracks()[0]?.readyState !== 'live' || !video.videoWidth) return null;
+let before = null;
+let swings = []; // when the movement last changed direction
+let swing = { x: 0.5, way: 0 };
+export function senseMotion() {
+  if (!isLive()) return null;
   cover(smallContext, small);
-  return smallContext.getImageData(0, 0, PEEK.width, PEEK.height).data;
+  const { data } = smallContext.getImageData(0, 0, 64, 36);
+  const greys = new Float32Array(64 * 36);
+  let count = 0, sumX = 0, sumY = 0;
+  for (let i = 0; i < greys.length; i++) {
+    greys[i] = (data[i * 4] + data[i * 4 + 1] + data[i * 4 + 2]) / 3;
+    if (before && Math.abs(greys[i] - before[i]) > 20) { count++; sumX += i % 64; sumY += Math.floor(i / 64); }
+  }
+  before = greys;
+  const amount = count / greys.length, now = performance.now();
+  if (amount > 0.6) return { amount: 0, x: 0.5, y: 0.5, waving: false }; // the light changed, nobody moved
+  const x = count ? sumX / count / 64 : swing.x, y = count ? sumY / count / 36 : 0.5;
+  if (count > 8 && Math.abs(x - swing.x) > 0.02) {
+    const way = Math.sign(x - swing.x);
+    if (swing.way && way !== swing.way) swings.push(now);
+    swing = { x, way };
+  }
+  swings = swings.filter((t) => now - t < 2000);
+  return { amount, x, y, waving: swings.length >= 4 };
 }
 
 // The room's five main colours, darkest first, pushed a little further than reality.
@@ -64,10 +97,10 @@ function findPalette(pixels) {
 
 // A guess at the room without any AI: patches of similar colour become its furniture.
 function findRoom(data) {
-  const W = 32, H = 24, cells = [];
+  const W = 32, H = 18, size = canvas.width / W, cells = [];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const sum = [0, 0, 0];
-    for (let j = 2; j < 10; j += 3) for (let i = 2; i < 10; i += 3) { const p = ((y * 10 + j) * canvas.width + x * 10 + i) * 4; for (let k = 0; k < 3; k++) sum[k] += data[p + k] / 9; }
+    for (let j = 3; j < size; j += 4) for (let i = 3; i < size; i += 4) { const p = ((y * size + j) * canvas.width + x * size + i) * 4; for (let k = 0; k < 3; k++) sum[k] += data[p + k] / 9; }
     cells.push(sum);
   }
   const alike = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
@@ -101,7 +134,7 @@ function findRoom(data) {
 
 // One look: a small JPEG for the AI, and a few plain measurements for the free demo artist.
 export async function glimpse() {
-  if (stream?.getVideoTracks()[0]?.readyState !== 'live' || !video.videoWidth) return null;
+  if (!isLive()) return null;
   cover(context, canvas);
   const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
   const greys = [], pixels = [];

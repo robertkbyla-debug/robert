@@ -11,6 +11,7 @@ export const MAX_COMMANDS = 8;
 
 export function newWorld() {
   return {
+    version: 3, // worlds from before the wide, sharp picture do not fit any more
     cycle: 0,
     theme: '',
     environment: { sky: '#0c0b16', horizon: '#2b2436', light: '#ffffff', intensity: 1.5, fog: 0.2 },
@@ -35,8 +36,8 @@ function oneOf(value, list, name) {
   if (!list.includes(value)) throw new Error(`${name} must be one of ${list.join(', ')}`);
   return value;
 }
-const position = (p) => ({ x: number(p?.x, -32, 32, 'position.x'), y: number(p?.y, 0, 30, 'position.y'), z: number(p?.z, -24, 22, 'position.z') });
-const size = (s) => ({ x: number(s?.x, 0.3, 44, 'size.x'), y: number(s?.y, 0.3, 32, 'size.y'), z: number(s?.z, 0.3, 30, 'size.z') });
+const position = (p) => ({ x: number(p?.x, -44, 44, 'position.x'), y: number(p?.y, 0, 30, 'position.y'), z: number(p?.z, -24, 22, 'position.z') });
+const size = (s) => ({ x: number(s?.x, 0.3, 60, 'size.x'), y: number(s?.y, 0.3, 32, 'size.y'), z: number(s?.z, 0.3, 30, 'size.z') });
 const rotation = (r) => ({ x: number(r?.x, -360, 360, 'rotation.x'), y: number(r?.y, -360, 360, 'rotation.y'), z: number(r?.z, -360, 360, 'rotation.z') });
 
 function find(world, id) {
@@ -56,7 +57,7 @@ const settle = (o) => ({ ...o, home: { position: { ...o.position }, size: { ...o
 
 // ---- From picture to space ----
 // The webcam is imagined at the open front of the room, level, 57 units from the back wall.
-export const WEBCAM = { fov: 45, aspect: 4 / 3, z: 35, toBackWall: 57 };
+export const WEBCAM = { fov: 45, aspect: 16 / 9, z: 35, toBackWall: 57 };
 const HALF = Math.tan((WEBCAM.fov / 2) * Math.PI / 180);
 export const webcamHeight = (room) => (2 * room.floor - 1) * HALF * WEBCAM.toBackWall;
 

@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { createServer as createVite } from 'vite';
 import { perform } from './world.js';
 import { demoDecision } from './demo-artist.js';
-import { aiDecision, ArtistError, MODEL } from './ai-artist.js';
+import { aiDecision, pimAnswer, ArtistError, MODEL } from './ai-artist.js';
 import { loadWorld, saveWorld, requestsToday, countRequest } from './store.js';
 
 const PORT = Number(process.env.PORT ?? 5174);
@@ -49,6 +49,22 @@ async function decide({ mode, image, sense }) {
   lastPaid = Date.now();
   countRequest(); // counted before sending, so failures count too
   return aiDecision(world, image, key, checkSense(sense)?.palette);
+}
+
+let talking = false;
+async function talk({ turns, mood }) {
+  const { key, limit } = settings();
+  if (!key) throw new ArtistError('I need an API key before I can really talk.');
+  const ok = Array.isArray(turns) && turns.length % 2 === 1 && turns.length <= 11
+    && turns.every((t, i) => t?.role === (i % 2 ? 'assistant' : 'user') && typeof t.content === 'string' && t.content.trim() && t.content.length <= 600);
+  if (!ok) throw new ArtistError('I did not catch that.');
+  if (talking) throw new ArtistError('One thing at a time, please.');
+  if (requestsToday() >= limit) throw new ArtistError('I have talked enough for one day. Tomorrow.');
+  talking = true;
+  try {
+    countRequest();
+    return await pimAnswer(world, turns.map(({ role, content }) => ({ role, content })), String(mood ?? '').slice(0, 100), key);
+  } finally { talking = false; }
 }
 
 async function cycle(body) {
@@ -115,6 +131,16 @@ const server = http.createServer(async (req, res) => {
       console.log(`! ${message}`);
       return send(res, 200, { ...status(), error: message, fatal: Boolean(error.fatal) });
     }
+  }
+  if (req.method === 'POST' && req.url === '/api/talk') {
+    let body;
+    try { body = await readJson(req); } catch { return send(res, 400, { error: 'Bad request.' }); }
+    let answer;
+    try { answer = { text: await talk(body ?? {}) }; } catch (error) {
+      if (!(error instanceof ArtistError)) console.error(error);
+      answer = { error: error instanceof ArtistError ? error.message : 'I lost the thread. Say that again?' };
+    }
+    return send(res, 200, { ...answer, used: Math.min(requestsToday(), settings().limit) });
   }
   send(res, 404, { error: 'Not found.' });
 });

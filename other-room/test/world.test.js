@@ -56,7 +56,7 @@ test('invalid commands and rooms are refused and leave the world unchanged', () 
 test('extreme numbers are clamped and the world cannot overfill', () => {
   const w = newWorld();
   applyCommands(w, [create('far', { position: v(900, 900, 900), size: v(999, 999, 0) })]);
-  assert.deepEqual([w.objects[0].position, w.objects[0].size], [v(32, 30, 22), v(44, 32, 0.3)]);
+  assert.deepEqual([w.objects[0].position, w.objects[0].size], [v(44, 30, 22), v(60, 32, 0.3)]);
   for (let i = 0; i < 100; i++) applyCommands(w, [create(`n-${i}`)]);
   assert.equal(w.objects.length, MAX_INVENTED);
   setRoom(w, ROOM);

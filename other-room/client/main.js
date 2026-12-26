@@ -1,5 +1,6 @@
 import { createScene } from './scene.js';
-import { openCamera, closeCamera, glimpse, peek } from './camera.js';
+import { openCamera, closeCamera, glimpse } from './camera.js';
+import { setUpTalk } from './talk.js';
 
 const LOOK_EVERY_MS = 15_000;
 const $ = (id) => document.getElementById(id);
@@ -24,7 +25,7 @@ function receive(next) {
   const live = document.querySelector('[value=live]');
   live.disabled = !next.hasKey;
   $('live-note').textContent = next.hasKey
-    ? `sends a small camera picture to Anthropic at each look and uses your API credit, usually well under 1 US cent per look. At most ${next.limit} looks a day (${next.used} used).`
+    ? `sends a small camera picture to Anthropic at each look and uses your API credit, usually well under 1 US cent per look. Messages to Pim use it too. At most ${next.limit} requests a day (${next.used} used).`
     : 'needs an API key. Double-click "Add API Key" in the app folder, then reload this page.';
 }
 
@@ -69,7 +70,8 @@ async function start() {
   }
   $('start').disabled = $('pause').disabled = false;
   $('menu').hidden = true;
-  $('bar').hidden = false;
+  $('bar').hidden = $('talk').hidden = false;
+  scene.pim.wake(true);
   $('pause').textContent = 'Pause';
   running = true;
   stayAwake();
@@ -81,6 +83,8 @@ async function start() {
 
 function stop(why = 'paused, camera off') {
   running = false;
+  scene.pim.wake(false);
+  $('talk').hidden = true;
   clearInterval(timer);
   closeCamera();
   wakeLock?.release().catch(() => {});
@@ -95,7 +99,16 @@ async function stayAwake() {
 }
 document.addEventListener('visibilitychange', () => { if (running && !document.hidden) stayAwake(); });
 
-setInterval(() => { if (running && !document.hidden) scene.follow(peek()); }, 200);
+// Pim's answers. In the demo Pim has its own; in live mode each message is one small AI request, without a picture.
+async function askPim(turns) {
+  if (mode !== 'live') return null;
+  const response = await fetch('/api/talk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ turns, mood: scene.pim.mood() }) });
+  const result = await response.json();
+  info = { ...info, used: result.used ?? info.used };
+  showStatus();
+  if (!result.text) throw { words: result.error };
+  return result.text;
+}
 
 $('start').onclick = start;
 $('pause').onclick = () => (running ? stop() : start());
@@ -115,6 +128,7 @@ wake();
 
 try {
   scene = createScene($('view'));
+  setUpTalk({ form: $('talk'), input: $('message'), pim: scene.pim, things: () => info.world.objects.map((o) => o.id), ask: askPim });
   receive(await (await fetch('/api/status')).json());
 } catch (error) {
   console.error(error);

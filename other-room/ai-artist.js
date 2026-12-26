@@ -2,6 +2,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { SHAPES, MOTIONS, MAX_COMMANDS } from './world.js';
 import { BRIEF, describeWorld } from './artist-brief.js';
+import { PIM, describeForPim } from './character-brief.js';
 
 export const MODEL = 'claude-haiku-5-5';
 
@@ -52,7 +53,7 @@ export class ArtistError extends Error {
   constructor(message, fatal = false) { super(message); this.fatal = fatal; } // fatal: trying again will not help
 }
 
-export async function aiDecision(world, jpegBase64, apiKey, palette) {
+async function request(apiKey, body) {
   // Everything is passed explicitly, so the app can only ever use the key from its own .env file.
   // maxRetries is 0 so that one look is never more than one request.
   const client = new Anthropic({
@@ -62,19 +63,7 @@ export async function aiDecision(world, jpegBase64, apiKey, palette) {
 
   let response;
   try {
-    response = await client.messages.create({
-      model: MODEL,
-      max_tokens: 4000,
-      system: SYSTEM,
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
-      messages: [{
-        role: 'user',
-        content: [
-          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpegBase64 } },
-          { type: 'text', text: describeWorld(world, palette) },
-        ],
-      }],
-    });
+    response = await client.messages.create({ model: MODEL, ...body });
   } catch (error) {
     if (error instanceof Anthropic.AuthenticationError) throw new ArtistError('The API key was not accepted. Check it with "Add API Key".', true);
     if (error instanceof Anthropic.RateLimitError) throw new ArtistError('The AI service is busy or your account limit was reached. Trying again at the next look.');
@@ -84,9 +73,29 @@ export async function aiDecision(world, jpegBase64, apiKey, palette) {
   }
 
   if (response.stop_reason !== 'end_turn') throw new ArtistError('The artist said nothing this time.');
-  try {
-    return JSON.parse(response.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
-  } catch {
-    throw new ArtistError('The artist said something unintelligible.');
-  }
+  return response.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
 }
+
+export async function aiDecision(world, jpegBase64, apiKey, palette) {
+  const text = await request(apiKey, {
+    max_tokens: 4000,
+    system: SYSTEM,
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
+    messages: [{
+      role: 'user',
+      content: [
+        { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpegBase64 } },
+        { type: 'text', text: describeWorld(world, palette) },
+      ],
+    }],
+  });
+  try { return JSON.parse(text); } catch { throw new ArtistError('The artist said something unintelligible.'); }
+}
+
+// One answer from Pim, the character in the room.
+export const pimAnswer = (world, turns, mood, apiKey) => request(apiKey, {
+  max_tokens: 1500,
+  system: `${PIM}\n\n${describeForPim(world, mood)}`,
+  output_config: { effort: 'low' },
+  messages: turns,
+});

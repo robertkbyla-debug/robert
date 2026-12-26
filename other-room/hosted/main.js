@@ -1,23 +1,26 @@
 // The Other Room as a claude.ai page. The world lives in this browser; there is no server.
 // Claude is only ever asked after a click: one look becomes a sequence of changes, played one by one.
 import { createScene } from './scene.js';
-import { openCamera, closeCamera, glimpse, peek } from './camera.js';
+import { openCamera, closeCamera, glimpse } from './camera.js';
 import { perform, newWorld, SHAPES, MOTIONS } from './world.js';
 import { demoDecision } from './demo-artist.js';
 import { BRIEF, describeWorld } from './artist-brief.js';
+import { PIM, describeForPim } from './character-brief.js';
+import { setUpTalk } from './talk.js';
 
 const STEP_MS = 15_000;
 const STEPS = 8;
 const LOOKS_PER_DAY = 20;
+const WORDS_PER_DAY = 100; // messages to Pim that Claude answers
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 function recall(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
 function remember(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage is off: carry on without it */ } }
 
-const SAVE = 'other-room-world-2'; // worlds from before the room was rebuilt had another form
+const SAVE = 'other-room-world-3'; // worlds from before the room was rebuilt had another form
 const saved = recall(SAVE);
-let world = Array.isArray(saved?.objects) && Array.isArray(saved?.history) && saved.environment && saved.room ? saved : newWorld();
+let world = Array.isArray(saved?.objects) && Array.isArray(saved?.history) && saved.environment && saved.room && saved.version === 3 ? saved : newWorld();
 let sample = null;
 let scene;
 let mode = 'demo';
@@ -53,7 +56,7 @@ const REPLY = `This time, one glimpse has to last. First give the room as you re
 Reply with only this JSON:
 {"observation": "...", "theme": "...", "room": {"floor": 0.76, "ceiling": 0.1, "left": 0.15, "right": 0.85, "things": [{"id":"sofa","shape":"box","box":[0.1,0.55,0.5,0.85],"standing":true,"depth":0.6,"thickness":0.5}]}, "steps": [{"thought": "...", "commands": [...]}]}
 - observation: one short sentence on what the glimpse felt like.
-- theme: your current obsession in a few words.
+- theme: your intention, in one plain sentence.
 - thought: one short, plain, strange sentence shown on screen, about what you are doing and why. No art-world jargon.
 
 Every command is one of these, with every field present:
@@ -79,12 +82,29 @@ const PROBLEMS = {
   invalid_json: 'the artist was unintelligible. Try again',
 };
 
-function looksToday(add = 0) {
+function today(what, add = 0) {
   const day = new Date().toLocaleDateString('sv');
-  const was = recall('other-room-looks');
+  const was = recall(what);
   const count = (was?.day === day && Number.isInteger(was.count) ? was.count : 0) + add;
-  if (add) remember('other-room-looks', { day, count });
+  if (add) remember(what, { day, count });
   return count;
+}
+const looksToday = (add) => today('other-room-looks', add);
+
+// Pim's answers. Runs only when a message is sent with Send or Enter.
+async function askPim(turns, onText) {
+  if (mode !== 'claude') return null; // the demo has its own answers
+  if (today('other-room-words') >= WORDS_PER_DAY) throw { words: 'I have talked enough for one day. Tomorrow.' };
+  today('other-room-words', 1);
+  const setting = `${PIM}\n\n${describeForPim(world, scene.pim.mood())}\n\nThe visitor says:\n`;
+  const messages = turns.map((turn, i) => (i ? turn : { ...turn, content: setting + turn.content }));
+  try {
+    const { text } = await sample(messages, { cache: false, onText: ({ text }) => { if (text.trimStart().startsWith('[')) onText(text); } });
+    return text;
+  } catch (error) {
+    console.warn('Pim:', error.code);
+    throw { words: { rate_limited: 'Too many words at once. Give me a while.', not_granted: 'I am not allowed to talk with Claude\'s voice here. Reload the page to be asked again.', refused: 'I would rather not talk about that.' }[error.code] ?? 'I lost the thread. Say that again?' };
+  }
 }
 
 // Runs from a click on Start or Look again, never from the timer.
@@ -131,8 +151,9 @@ async function start() {
   mode = document.querySelector('[name=mode]:checked').value;
   remember('other-room-mode', mode);
   running = true;
+  scene.pim.wake(true);
   $('menu').hidden = true;
-  $('bar').hidden = false;
+  $('bar').hidden = $('talk').hidden = false;
   $('look').hidden = mode !== 'claude';
   $('pause').textContent = 'Pause';
   say('waking up');
@@ -148,6 +169,8 @@ async function start() {
 
 function stop() {
   running = false;
+  scene.pim.wake(false);
+  $('talk').hidden = true;
   clearInterval(timer);
   thinking?.abort();
   closeCamera();
@@ -155,11 +178,8 @@ function stop() {
   say('paused, camera off');
 }
 
-// The rebuilt room shows the live camera inside this page. Nothing here is sent anywhere.
-setInterval(() => { if (running && !document.hidden) scene.follow(peek()); }, 200);
-
 $('start').onclick = start;
-$('look').onclick = () => { if (!running) { running = true; $('pause').textContent = 'Pause'; } askClaude(); };
+$('look').onclick = () => { if (!running) { running = true; $('pause').textContent = 'Pause'; scene.pim.wake(true); $('talk').hidden = false; } askClaude(); };
 $('pause').onclick = () => (running ? stop() : start());
 $('back').onclick = () => { stop(); plan = []; $('subtitle').textContent = ''; $('bar').hidden = true; $('menu').hidden = false; };
 $('fullscreen').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => say('fullscreen is not available here'));
@@ -176,6 +196,7 @@ for (const type of ['pointermove', 'pointerdown', 'keydown']) addEventListener(t
 try {
   scene = createScene($('view'));
   scene.show(world);
+  setUpTalk({ form: $('talk'), input: $('message'), pim: scene.pim, things: () => world.objects.map((o) => o.id), ask: askPim });
 } catch (error) {
   console.error(error);
   $('start').disabled = true;
@@ -186,7 +207,7 @@ sample = await window.claude?.use('sample').catch(() => null) ?? null;
 const limits = await sample?.limits().catch(() => null);
 if (limits?.images) {
   $('mode-claude').disabled = false;
-  $('claude-note').textContent = `makes ${STEPS} changes over two minutes from one picture, sent when you press Start. The camera stays on so the rebuilt room stays live, but nothing else is sent. Uses your normal Claude limits, at most ${LOOKS_PER_DAY} looks a day`;
+  $('claude-note').textContent = `makes ${STEPS} changes over two minutes from one picture, sent when you press Start. The camera stays on so the room stays live, but no other picture is sent. Pim answers through Claude too, from your words only. Uses your normal Claude limits, at most ${LOOKS_PER_DAY} looks and ${WORDS_PER_DAY} messages a day`;
   if (recall('other-room-mode') === 'claude' && !$('menu').hidden) $('mode-claude').checked = true;
 } else {
   $('claude-note').textContent = 'not available in this view. Try opening the page on claude.ai in Chrome or Edge';

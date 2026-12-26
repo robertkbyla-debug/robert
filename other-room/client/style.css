@@ -1,6 +1,6 @@
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0a14; color: #ece6d6; font: 16px/1.5 "Courier New", monospace; }
-#view { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0a14; color: #ece6d6; font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; }
 
 #menu { position: fixed; left: 6vw; bottom: 8vh; width: min(34rem, 88vw); padding: 1.5rem; background: #0b0a14d9; border: 2px solid #ece6d6; }
 #menu[hidden] { display: none; }
@@ -21,7 +21,16 @@ button:disabled { opacity: .5; cursor: default; }
 #bar { position: fixed; top: 0; left: 0; right: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: 1rem; transition: opacity .6s; }
 #bar[hidden] { display: none; }
 #status { font-size: .85rem; background: #0b0a14b3; padding: .3rem .7rem; }
-#subtitle { position: fixed; left: 50%; bottom: 7vh; transform: translateX(-50%); width: min(46rem, 88vw); margin: 0; text-align: center; font-size: 1.15rem; text-shadow: 2px 2px 0 #0b0a14, -1px -1px 0 #0b0a14; }
+#subtitle { position: fixed; left: 50%; bottom: 5.5rem; transform: translateX(-50%); width: min(46rem, 88vw); margin: 0; text-align: center; font-size: 1.15rem; text-shadow: 0 1px 3px #000, 0 0 14px #000; }
 
 body.idle { cursor: none; }
 body.idle #bar:not(:focus-within) { opacity: 0; }
+
+#talk { position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); width: min(32rem, 92vw); display: flex; gap: .5rem; transition: opacity .6s; }
+#talk[hidden] { display: none; }
+#talk input { flex: 1; min-width: 0; font: inherit; color: #ece6d6; background: #0b0a14d9; border: 2px solid #ece6d6; padding: .45rem .8rem; }
+#talk input::placeholder { color: #ece6d6b3; }
+body.idle #talk:not(:focus-within) { opacity: .35; }
+#bubble { position: fixed; margin: 0; max-width: min(20rem, 80vw); width: max-content; transform: translate(-50%, -100%); padding: .55rem .9rem; border-radius: 1rem; background: #fffaf0; color: #1c1a22; font-size: 1.1rem; line-height: 1.35; pointer-events: none; overflow-wrap: anywhere; }
+#bubble[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { #bar, #talk { transition: none; } }

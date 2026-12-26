@@ -19,7 +19,7 @@ export function loadWorld() {
   if (!fs.existsSync(WORLD)) return newWorld();
   try {
     const w = JSON.parse(fs.readFileSync(WORLD, 'utf8'));
-    if (!Array.isArray(w.objects) || !Array.isArray(w.history) || !w.environment || !w.room) throw new Error('incomplete');
+    if (!Array.isArray(w.objects) || !Array.isArray(w.history) || !w.environment || !w.room || w.version !== 3) throw new Error('incomplete');
     return w;
   } catch {
     fs.copyFileSync(WORLD, path.join(DIR, 'world.broken.json'));

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The Other Room</title>
-  <meta name="claude:search" content="An autonomous digital artwork: the viewer's room rebuilt from the camera picture as a low-poly late-1990s console game level, which then drifts from the truth. A simulated artist changes it every 15 seconds, or Claude takes one look and performs a sequence of changes. Also known as a generative art installation or surreal virtual world.">
+  <meta name="claude:search" content="An autonomous digital artwork: the viewer's room rebuilt from the camera picture in 3D, which an artist then alters. A small character, Pim, lives in it, reacts to movement and talks. A simulated artist changes it every 15 seconds, or Claude takes one look and performs a sequence of changes. Also known as a generative art installation or surreal virtual world.">
   <link rel="stylesheet" href="./style.css">
   <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js" } }</script>
 </head>
@@ -12,12 +12,17 @@
   <canvas id="view"></canvas>
   <p id="subtitle" aria-live="polite"></p>
 
+  <form id="talk" hidden>
+    <input id="message" maxlength="300" autocomplete="off" aria-label="Say something to Pim" placeholder="Say something to Pim">
+    <button>Send</button>
+  </form>
+
   <main id="menu">
     <h1>The Other Room</h1>
-    <p>An artist rebuilds your room, then cannot leave it alone.</p>
+    <p>An artist rebuilds your room and keeps changing it. Pim lives there. Wave, click the floor, or talk.</p>
     <fieldset>
       <legend>Who is the artist?</legend>
-      <label><input type="radio" name="mode" id="mode-demo" value="demo" checked> <span><b>Demo</b>: simulated, changes the world every 15 seconds. Camera pictures stay in this browser</span></label>
+      <label><input type="radio" name="mode" id="mode-demo" value="demo" checked> <span><b>Demo</b>: simulated, changes the world every 15 seconds. Pim knows a few sentences. Camera pictures stay in this browser</span></label>
       <label><input type="radio" name="mode" id="mode-claude" value="claude" disabled> <span><b>Claude</b>: <span id="claude-note">checking whether Claude is available here</span></span></label>
     </fieldset>
     <button id="start">Start</button>

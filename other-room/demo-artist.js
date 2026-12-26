@@ -52,11 +52,12 @@ export function demoDecision(world, sense) {
     return decision(`demo: ${name} of ${id}, step ${step}`, IDEAS[name].thoughts[step - 1], IDEAS[name].step({ ...subject, ...subject.home }, step));
   }
 
-  // A thing of a middling size, that stands on the floor if possible, makes the clearest subject.
+  // Furniture of a middling size that stands at the back makes the clearest subject. What is close to the camera is probably a person.
   const things = world.objects.filter((o) => o.found);
-  const clear = things.filter((o) => o.position.y === 0 && o.size.x > 3 && o.size.x < 22);
+  const clear = things.filter((o) => o.position.y === 0 && o.position.z < 0 && o.size.x > 3 && o.size.x < 22);
   const invented = world.objects.filter((o) => !o.found);
-  const subjects = clear.length ? clear : things;
+  const back = things.filter((o) => o.position.z < 0);
+  const subjects = clear.length ? clear : back.length ? back : things;
   if (/^demo: the room as it is/.test(world.theme) && subjects.length && !invented.length) {
     const next = pick(Object.keys(IDEAS).filter((idea) => !world.theme.endsWith(idea))), chosen = pick(subjects);
     return decision(`demo: ${next} of ${chosen.id}, step 1`, IDEAS[next].thoughts[0], IDEAS[next].step(chosen, 1));

@@ -17,7 +17,7 @@ const api = http.createServer((req, res) => {
 });
 await new Promise((done) => api.listen(0, '127.0.0.1', done));
 process.env.OTHER_ROOM_TEST_API = `http://127.0.0.1:${api.address().port}`;
-const { aiDecision } = await import('../ai-artist.js');
+const { aiDecision, pimAnswer } = await import('../ai-artist.js');
 test.after(() => { api.close(); api.closeAllConnections(); });
 
 const message = (text, stop_reason = 'end_turn') => ({ json: { id: 'm', type: 'message', role: 'assistant', model: 'x', stop_reason, content: [{ type: 'thinking', thinking: '', signature: 's' }, { type: 'text', text }], usage: { input_tokens: 1, output_tokens: 1 } } });
@@ -48,4 +48,19 @@ test('problems become clear messages, and are never retried', async () => {
     await assert.rejects(ask(), (e) => words.test(e.message) && e.fatal === fatal);
     assert.equal(calls, before + 1);
   }
+});
+
+test('Pim is asked with the room and the conversation, and without any picture', async () => {
+  reply = message('[wave] Hello.');
+  assert.equal(await pimAnswer(newWorld(), [{ role: 'user', content: 'hi' }], '', 'my-key'), '[wave] Hello.');
+  assert.match(seen.body.system, /You are Pim/);
+  assert.deepEqual(seen.body.messages, [{ role: 'user', content: 'hi' }]);
+});
+
+test('actions are read from what Pim says', async () => {
+  const { readReply } = await import('../client/talk.js');
+  assert.deepEqual(readReply('[go sofa-2] Fine.'), { action: 'go', target: 'sofa-2', words: 'Fine.' });
+  assert.deepEqual(readReply('[explode] Hm.'), { action: 'none', target: undefined, words: 'Hm.' });
+  assert.equal(readReply('[go so').words, '');
+  assert.equal(readReply('No action.').words, 'No action.');
 });
