@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PEEK } from './camera.js';
 
 const LINES = 300; // vertical resolution: the picture is drawn tiny, then stretched with hard pixels
 
@@ -34,6 +35,27 @@ function grimeTexture() {
   return texture;
 }
 
+// A scrap of the camera picture, crushed to 32x32, taken from the part of the frame that matches where the object stands.
+// Lives in graphics memory only.
+function scrapTexture({ pixels, width, height }, position) {
+  const n = 32, side = 96;
+  const left = Math.round((position.x / 44 + 0.5) * (width - side)), top = Math.round((position.z / 44 + 0.5) * (height - side));
+  const out = new Uint8Array(n * n * 4), greys = [];
+  const at = (i) => ((top + (n - 1 - Math.floor(i / n)) * 3) * width + left + (i % n) * 3) * 4;
+  for (let i = 0; i < n * n; i++) { const p = at(i); greys.push((pixels[p] + pixels[p + 1] + pixels[p + 2]) / 3); }
+  const low = Math.min(...greys), range = Math.max(24, Math.max(...greys) - low);
+  for (let i = 0; i < n * n; i++) {
+    const p = at(i), tone = 95 + 160 * (greys[i] - low) / range; // stretch the contrast so dim rooms still show
+    for (let k = 0; k < 3; k++) out[i * 4 + k] = Math.min(255, tone * (0.4 + 0.6 * pixels[p + k] / Math.max(8, greys[i])));
+    out[i * 4 + 3] = 255;
+  }
+  const texture = new THREE.DataTexture(out, n, n);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 // Every shape fits a 1x1x1 box centred on the origin, so "size" means the same thing for all of them.
 const GEOMETRY = {
   box: new THREE.BoxGeometry(1, 1, 1),
@@ -46,13 +68,14 @@ const GEOMETRY = {
   arch: new THREE.TorusGeometry(0.4, 0.1, 5, 9, Math.PI).scale(1, 2, 1).translate(0, -0.5, 0),
 };
 
-function makeGround(texture) {
+function makeGround(texture, hills) {
   const geometry = new THREE.PlaneGeometry(320, 320, 44, 44).rotateX(-Math.PI / 2);
   const p = geometry.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i), away = Math.max(0, Math.hypot(x, z) - 46);
     const bumps = Math.sin(x * 0.09) * Math.cos(z * 0.11) + Math.sin(x * 0.23 + z * 0.17) * 0.6;
     p.setY(i, away * (0.16 + 0.17 * bumps) + (away ? 0 : bumps * 0.12 - 0.15));
+    if (away) hills.push({ i, away, bumps, around: Math.abs(((Math.atan2(z, x) / Math.PI * 2 + 4) % 2) - 1) });
   }
   const map = texture.clone();
   map.repeat.set(60, 60);
@@ -60,15 +83,20 @@ function makeGround(texture) {
   return new THREE.Mesh(geometry, retro(new THREE.MeshLambertMaterial({ map, flatShading: true })));
 }
 
-function makeSky(colors) {
+function makeSky(colors, room) {
   return new THREE.Mesh(new THREE.SphereGeometry(400, 16, 12), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
-    uniforms: { top: { value: colors.sky }, low: { value: colors.horizon } },
+    uniforms: { top: { value: colors.sky }, low: { value: colors.horizon }, room: { value: room }, ghost: { value: 0 } },
     vertexShader: 'varying vec3 dir; void main() { dir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform vec3 top, low; varying vec3 dir; ${DITHER}
+    fragmentShader: `uniform vec3 top, low; uniform sampler2D room; uniform float ghost; varying vec3 dir; ${DITHER}
       void main() {
         vec3 d = normalize(dir);
         gl_FragColor = vec4(mix(low, top, smoothstep(0.02, 0.6, d.y)), 1.0);
+        // The room hangs in the sky, four times around, mirrored so that it has no seams.
+        float around = abs(mod(atan(d.z, d.x) / 3.14159265 * 2.0 + 4.0, 2.0) - 1.0);
+        vec3 seen = texture2D(room, vec2(around, clamp((d.y - 0.04) / 0.42, 0.0, 1.0))).rgb;
+        float shown = ghost * smoothstep(0.0, 0.12, d.y) * (1.0 - smoothstep(0.38, 0.5, d.y));
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 0.35 + seen * 0.75, shown);
         #include <colorspace_fragment>
         vec2 cell = floor(vec2(atan(d.z, d.x) * 100.0, d.y * 110.0));
         float star = step(0.994, fract(sin(dot(cell, vec2(12.99, 78.23))) * 43758.5));
@@ -90,11 +118,52 @@ export function createScene(canvas) {
   const sun = new THREE.DirectionalLight();
   sun.position.set(-30, 32, 18);
   const ambient = new THREE.HemisphereLight();
-  const ground = makeGround(texture);
-  const sky = makeSky(now);
+  const hills = []; // the vertices of the mountains
+  const ground = makeGround(texture, hills);
+  const roomNow = new Float32Array(PEEK.width * PEEK.height * 4); // eases towards the latest frame, so movement smears
+  let roomGoal = null;
+  const roomTexture = new THREE.DataTexture(new Uint8Array(roomNow.length), PEEK.width, PEEK.height);
+  roomTexture.colorSpace = THREE.SRGBColorSpace;
+  roomTexture.magFilter = THREE.LinearFilter;
+  const sky = makeSky(now, roomTexture);
+  let picture = null; // the latest full look, cut up for textures
   scene.add(sun, ambient, ground, sky);
 
   const things = new Map();
+
+  // Called several times a second with a tiny frame: moves the sky and the mountains.
+  function follow(frame) { roomGoal = frame ?? roomGoal; }
+  // Called at each look: new and still undressed objects wear scraps of it. Older ones keep the moment they were made from.
+  function wear(look) { picture = look; }
+
+  function dress(t, o) {
+    if (!picture || t.scrap) return;
+    t.scrap = scrapTexture(picture, o.position);
+    t.mesh.material.map = t.scrap;
+  }
+
+  function followRoom(dt) {
+    if (!roomGoal) return;
+    const { width, height } = PEEK, ease = 1 - Math.exp(-dt * 1.6), out = roomTexture.image.data;
+    const dark = new Float32Array(width);
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const from = (y * width + x) * 4, to = ((height - 1 - y) * width + x) * 4; // textures start at the bottom
+      for (let k = 0; k < 3; k++) out[to + k] = roomNow[to + k] += (roomGoal[from + k] - roomNow[to + k]) * ease;
+      out[to + 3] = 255;
+      dark[x] += 1 - (roomNow[to] + roomNow[to + 1] + roomNow[to + 2]) / 765;
+    }
+    roomTexture.needsUpdate = true;
+    sky.material.uniforms.ghost.value += (0.75 - sky.material.uniforms.ghost.value) * ease * 0.5;
+
+    // Dark shapes in the picture, such as a person against a wall, push the mountains up.
+    const low = Math.min(...dark), range = Math.max(height * 0.08, Math.max(...dark) - low);
+    const p = ground.geometry.attributes.position;
+    for (const h of hills) {
+      const goalHeight = h.away * (0.05 + 0.22 * (dark[Math.round(h.around * (width - 1))] - low) / range + 0.1 * h.bumps);
+      p.setY(h.i, p.getY(h.i) + (goalHeight - p.getY(h.i)) * ease * 0.6);
+    }
+    p.needsUpdate = true;
+  }
 
   function show(world) {
     const e = world.environment;
@@ -114,6 +183,7 @@ export function createScene(canvas) {
         t = { shape: o.shape, mesh, base: mesh.position.clone(), size: new THREE.Vector3(), color: new THREE.Color(), phase: Math.random() * 6 };
         things.set(o.id, t);
       }
+      dress(t, o);
       t.dying = false;
       t.size.set(o.size.x, o.size.y, o.size.z);
       t.target = new THREE.Vector3(o.position.x, o.position.y + o.size.y / 2, o.position.z); // y is the height of the underside
@@ -128,6 +198,7 @@ export function createScene(canvas) {
     const t = things.get(id);
     scene.remove(t.mesh);
     t.mesh.material.dispose();
+    t.scrap?.dispose();
     things.delete(id);
   }
 
@@ -145,6 +216,7 @@ export function createScene(canvas) {
     const time = ms / 1000, dt = Math.min(0.1, time - last);
     last = time;
     const ease = 1 - Math.exp(-dt * 0.9);
+    followRoom(dt);
 
     if (goal) {
       for (const k of ['sky', 'horizon', 'ground', 'light']) now[k].lerp(goal[k], ease);
@@ -177,5 +249,5 @@ export function createScene(canvas) {
     renderer.render(scene, camera);
   });
 
-  return { show, count: () => things.size };
+  return { show, follow, wear };
 }

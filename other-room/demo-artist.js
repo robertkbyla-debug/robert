@@ -16,12 +16,14 @@ function hsl(h, s, l) {
 export function demoDecision(world, sense) {
   const n = world.cycle + 1;
   const seen = sense ?? { brightness: 0.5 + 0.4 * Math.sin(n / 3), hue: (n * 47) % 360, motion: Math.random() * 0.3 };
-  const { brightness, hue } = seen;
+  const { brightness, hue, palette } = seen;
   const tint = (shift = 0, l = 0.55) => hsl((hue + shift + 360) % 360, 0.45, l);
+  const paint = (i, fallback) => (palette ? palette[Math.min(4, 2 + (i % 3))] : fallback); // the room's lighter colours
+  const shade = (hex, by) => `#${[1, 3, 5].map((k) => Math.round(Math.min(255, parseInt(hex.slice(k, k + 2), 16) * by)).toString(16).padStart(2, '0')).join('')}`;
   const spot = (r = 18) => { const a = between(0, 6.28), d = Math.sqrt(Math.random()) * r; return { x: d * Math.cos(a), y: 0, z: d * Math.sin(a) }; };
   const make = (name, i, rest) => ({
     action: 'create', id: `${name}-${n}-${i}`, shape: 'box', position: spot(), size: { x: 2, y: 2, z: 2 },
-    rotation: { x: 0, y: between(0, 90), z: 0 }, color: tint(i * 14), glow: false, motion: 'still', ...rest,
+    rotation: { x: 0, y: between(0, 90), z: 0 }, color: paint(i, tint(i * 14)), glow: false, motion: 'still', ...rest,
   });
 
   const gestures = {
@@ -39,17 +41,17 @@ export function demoDecision(world, sense) {
       const p = spot(15);
       return ['A door without a wall. I leave a small light behind it.', [
         make('gate', 0, { shape: 'arch', position: p, size: { x: 8, y: 9, z: 4 } }),
-        make('lamp', 1, { shape: 'sphere', position: { ...p, y: 2.5 }, size: { x: 1.4, y: 1.4, z: 1.4 }, color: tint(170, 0.7), glow: true, motion: 'float' })]];
+        make('lamp', 1, { shape: 'sphere', position: { ...p, y: 2.5 }, size: { x: 1.4, y: 1.4, z: 1.4 }, color: paint(2, tint(170, 0.7)), glow: true, motion: 'float' })]];
     },
     satellites() {
       return ['Movement, remembered as slow metal in the air.', [0, 1, 2].map((i) =>
-        make('moon', i, { shape: pick(['ring', 'crystal', 'sphere']), position: { ...spot(16), y: between(8, 15) }, size: { x: 3, y: 3, z: 3 }, color: tint(180 + i * 20, 0.65), motion: pick(['spin', 'float']), glow: i === 0 }))];
+        make('moon', i, { shape: pick(['ring', 'crystal', 'sphere']), position: { ...spot(16), y: between(8, 15) }, size: { x: 3, y: 3, z: 3 }, color: paint(i, tint(180 + i * 20, 0.65)), motion: pick(['spin', 'float']), glow: i === 0 }))];
     },
     alteration() {
       const o = pick(world.objects), other = pick(world.objects);
       return ['I return to what I made before and refuse to leave it alone.', [
         { action: 'resize', id: o.id, size: { x: o.size.x * between(0.7, 1.5), y: o.size.y * between(0.8, 1.9), z: o.size.z * between(0.7, 1.5) } },
-        { action: 'recolor', id: o.id, color: tint(200, 0.6) },
+        { action: 'recolor', id: o.id, color: paint(n, tint(200, 0.6)) },
         { action: 'move', id: other.id, position: { x: other.position.x * 0.6, y: other.position.y + between(0, 4), z: other.position.z * 0.6 } }]];
     },
     erosion() {
@@ -64,7 +66,11 @@ export function demoDecision(world, sense) {
   if (world.objects.length > 30) choice = 'erosion';
   const [thought, commands] = gestures[choice]();
 
-  if (n % 2 === 1) commands.push({
+  if (palette) commands.push({
+    action: 'environment', sky: shade(palette[0], 0.8), horizon: palette[2], ground: shade(palette[1], 1.1), light: palette[4],
+    intensity: 1.1 + brightness * 1.4, fog: between(0.15, 0.45),
+  });
+  else if (n % 2 === 1) commands.push({
     action: 'environment', sky: tint(200, 0.08 + brightness * 0.25), horizon: tint(20, 0.3 + brightness * 0.3), ground: tint(120, 0.2 + brightness * 0.12),
     light: tint(-20, 0.8), intensity: 0.9 + brightness * 1.4, fog: between(0.15, 0.75),
   });

@@ -43,7 +43,7 @@ export class ArtistError extends Error {
   constructor(message, fatal = false) { super(message); this.fatal = fatal; } // fatal: trying again will not help
 }
 
-export async function aiDecision(world, jpegBase64, apiKey) {
+export async function aiDecision(world, jpegBase64, apiKey, palette) {
   // Everything is passed explicitly, so the app can only ever use the key from its own .env file.
   // maxRetries is 0 so that one look is never more than one request.
   const client = new Anthropic({
@@ -62,7 +62,7 @@ export async function aiDecision(world, jpegBase64, apiKey) {
         role: 'user',
         content: [
           { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpegBase64 } },
-          { type: 'text', text: describeWorld(world) },
+          { type: 'text', text: describeWorld(world, palette) },
         ],
       }],
     });

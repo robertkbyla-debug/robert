@@ -44,7 +44,7 @@ test('extreme numbers are clamped and the world cannot overfill', () => {
 test('the demo artist only ever makes valid commands', () => {
   const w = newWorld();
   for (let i = 0; i < 500; i++) {
-    const d = demoDecision(w, i % 2 ? { brightness: Math.random(), hue: Math.random() * 360, motion: Math.random() } : null);
+    const d = demoDecision(w, i % 2 ? { brightness: Math.random(), hue: Math.random() * 360, motion: Math.random(), palette: i % 4 === 1 ? ['#000000', '#332211', '#776655', '#aa9988', '#ffffff'] : undefined } : null);
     assert.deepEqual(applyCommands(w, d.commands).rejected, []);
     w.cycle++;
   }

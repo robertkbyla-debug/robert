@@ -1,5 +1,5 @@
 import { createScene } from './scene.js';
-import { openCamera, closeCamera, glimpse } from './camera.js';
+import { openCamera, closeCamera, glimpse, peek } from './camera.js';
 
 const LOOK_EVERY_MS = 15_000;
 const $ = (id) => document.getElementById(id);
@@ -35,9 +35,10 @@ async function look() {
     const seen = await glimpse();
     if (!running) return;
     if (mode === 'live' && !seen) { stop('The camera stopped. Press Resume to reconnect it.'); return; }
+    if (seen) scene.wear(seen);
     say('looking');
     // The picture itself only leaves the browser in live mode.
-    const body = mode === 'live' ? { mode, image: seen.image } : { mode, sense: seen?.sense };
+    const body = mode === 'live' ? { mode, image: seen.image, sense: seen.sense } : { mode, sense: seen?.sense };
     const response = await fetch('/api/cycle', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error);
@@ -94,6 +95,8 @@ async function stayAwake() {
   try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* not allowed, for example on low battery */ }
 }
 document.addEventListener('visibilitychange', () => { if (running && !document.hidden) stayAwake(); });
+
+setInterval(() => { if (running && !document.hidden) scene.follow(peek()); }, 200);
 
 $('start').onclick = start;
 $('pause').onclick = () => (running ? stop() : start());

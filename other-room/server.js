@@ -33,7 +33,8 @@ function status() {
 
 function checkSense(s) {
   const ok = s && ['brightness', 'hue', 'motion'].every((k) => Number.isFinite(s[k]));
-  return ok ? { brightness: Math.min(1, Math.max(0, s.brightness)), hue: ((s.hue % 360) + 360) % 360, motion: Math.min(1, Math.max(0, s.motion)) } : null;
+  const palette = Array.isArray(s?.palette) && s.palette.length === 5 && s.palette.every((c) => /^#[0-9a-f]{6}$/.test(c)) ? s.palette : undefined;
+  return ok ? { palette, brightness: Math.min(1, Math.max(0, s.brightness)), hue: ((s.hue % 360) + 360) % 360, motion: Math.min(1, Math.max(0, s.motion)) } : null;
 }
 
 async function decide({ mode, image, sense }) {
@@ -47,7 +48,7 @@ async function decide({ mode, image, sense }) {
   if (Date.now() - lastPaid < MIN_GAP_MS) throw new ArtistError('Too soon after the last look.');
   lastPaid = Date.now();
   countRequest(); // counted before sending, so failures count too
-  return aiDecision(world, image, key);
+  return aiDecision(world, image, key, checkSense(sense)?.palette);
 }
 
 async function cycle(body) {

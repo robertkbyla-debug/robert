@@ -20,8 +20,9 @@ The controls hide after a few seconds. Move the mouse to bring them back.
 
 ## Privacy
 
-- **Demo:** the camera picture never leaves the browser. Only its brightness, colour and movement are used.
+- **Demo:** the camera picture never leaves the browser. The sky, mountains and textures are drawn from it inside the page.
 - **Live AI:** one 320 x 240 picture per look goes to Anthropic. The app never saves pictures.
+- Tiny, blocky pieces of the picture appear on screen in the sky and on objects.
 - Pausing turns the camera off. The app only answers to this computer, not to others on the network.
 
 ## What it remembers

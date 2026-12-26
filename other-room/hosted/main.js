@@ -1,7 +1,7 @@
 // The Other Room as a claude.ai page. The world lives in this browser; there is no server.
 // Claude is only ever asked after a click: one look becomes a sequence of changes, played one by one.
 import { createScene } from './scene.js';
-import { openCamera, closeCamera, glimpse } from './camera.js';
+import { openCamera, closeCamera, glimpse, peek } from './camera.js';
 import { applyCommands, newWorld, SHAPES, MOTIONS } from './world.js';
 import { demoDecision } from './demo-artist.js';
 import { BRIEF, describeWorld } from './artist-brief.js';
@@ -45,6 +45,7 @@ async function tick() {
   if (mode === 'demo') {
     const seen = await glimpse();
     if (!running) return;
+    if (seen) scene.wear(seen);
     perform(demoDecision(world, seen?.sense));
     say(seen ? 'watching' : 'dreaming without a camera');
   } else if (plan.length) {
@@ -99,13 +100,13 @@ async function askClaude() {
     await openCamera();
     await wait(1500); // give the webcam a moment to adjust to the light
     const seen = await glimpse();
-    closeCamera(); // one picture is enough
     if (!seen) throw { code: 'no_camera' };
     if (call.signal.aborted) return;
+    scene.wear(seen);
     const picture = new Blob([Uint8Array.from(atob(seen.image), (c) => c.charCodeAt(0))], { type: 'image/jpeg' });
-    say('thinking, camera off. This can take a minute or two');
+    say('thinking about one picture. This can take a minute or two');
     looksToday(1);
-    const answer = await sample.json(`${BRIEF}\n\n${REPLY}\n\n${describeWorld(world)}`, { images: [picture], signal: call.signal, cache: false });
+    const answer = await sample.json(`${BRIEF}\n\n${REPLY}\n\n${describeWorld(world, seen.sense.palette)}`, { images: [picture], signal: call.signal, cache: false });
     if (call.signal.aborted) return;
     const steps = Array.isArray(answer?.steps) ? answer.steps.slice(0, STEPS) : [];
     if (!steps.length) throw { code: 'invalid_json' };
@@ -139,7 +140,7 @@ async function start() {
   $('pause').textContent = 'Pause';
   say('waking up');
   if (mode === 'claude') {
-    if (plan.length) beat(); else await askClaude();
+    if (plan.length) { openCamera().then(() => { if (!running) closeCamera(); }, () => {}); beat(); } else await askClaude();
     return;
   }
   await openCamera().catch(() => {}); // the demo also works without a camera
@@ -156,6 +157,9 @@ function stop() {
   $('pause').textContent = 'Resume';
   say('paused, camera off');
 }
+
+// The sky and mountains follow the camera inside this page. Nothing here is sent anywhere.
+setInterval(() => { if (running && !document.hidden) scene.follow(peek()); }, 200);
 
 $('start').onclick = start;
 $('look').onclick = () => { if (!running) { running = true; $('pause').textContent = 'Pause'; } askClaude(); };
@@ -185,7 +189,7 @@ sample = await window.claude?.use('sample').catch(() => null) ?? null;
 const limits = await sample?.limits().catch(() => null);
 if (limits?.images) {
   $('mode-claude').disabled = false;
-  $('claude-note').textContent = `takes one camera picture when you press Start, then makes ${STEPS} changes over two minutes. The picture goes to Claude and uses your normal Claude usage limits. At most ${LOOKS_PER_DAY} looks a day`;
+  $('claude-note').textContent = `makes ${STEPS} changes over two minutes from one picture, sent when you press Start. The camera stays on so the sky can follow the room, but nothing else is sent. Uses your normal Claude limits, at most ${LOOKS_PER_DAY} looks a day`;
   if (recall('other-room-mode') === 'claude' && !$('menu').hidden) $('mode-claude').checked = true;
 } else {
   $('claude-note').textContent = 'not available in this view. Try opening the page on claude.ai in Chrome or Edge';
