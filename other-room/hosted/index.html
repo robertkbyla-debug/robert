@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Other Room</title>
+  <meta name="claude:search" content="An autonomous digital artwork: a foggy, low-poly 3D world in the style of a late-1990s console game. A simulated artist changes it every 15 seconds, or Claude takes one look through the camera and performs a sequence of changes. Also known as a generative art installation or surreal virtual world.">
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js" } }</script>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <p id="subtitle" aria-live="polite"></p>
+
+  <main id="menu">
+    <h1>The Other Room</h1>
+    <p>An artist looks at your room and changes a different one.</p>
+    <fieldset>
+      <legend>Who is the artist?</legend>
+      <label><input type="radio" name="mode" id="mode-demo" value="demo" checked> <span><b>Demo</b>: simulated, changes the world every 15 seconds. Camera pictures stay in this browser</span></label>
+      <label><input type="radio" name="mode" id="mode-claude" value="claude" disabled> <span><b>Claude</b>: <span id="claude-note">checking whether Claude is available here</span></span></label>
+    </fieldset>
+    <button id="start">Start</button>
+    <p id="menu-error" role="alert"></p>
+  </main>
+
+  <nav id="bar" hidden>
+    <button id="look" hidden>Look again</button>
+    <button id="pause">Pause</button>
+    <button id="fullscreen">Fullscreen</button>
+    <button id="back">Menu</button>
+    <span id="status" role="status"></span>
+  </nav>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

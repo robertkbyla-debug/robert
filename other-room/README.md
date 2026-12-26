@@ -34,9 +34,11 @@ The controls hide after a few seconds. Move the mouse to bring them back.
 |---|---|
 | `server.js` | Runs everything, keeps the key, enforces the daily limit |
 | `world.js` | The world and its six commands: create, remove, move, resize, recolor, environment |
-| `ai-artist.js` | The artist's instructions and the AI request |
+| `artist-brief.js` | The artist's character and instructions |
+| `ai-artist.js` | The AI request |
 | `demo-artist.js` | The free, simulated artist |
 | `store.js` | Saves the world and the request count |
 | `client/` | The 3D view, webcam and controls |
+| `hosted/` | A version for a claude.ai page: nothing to install, but Claude only looks when you click |
 
-To change the artist's character, edit the text at the top of `ai-artist.js`. `npm test` runs the checks and costs nothing.
+To change the artist's character, edit the text at the top of `artist-brief.js`. `npm test` runs the checks and costs nothing.
