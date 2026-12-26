@@ -1,6 +1,6 @@
 # The Other Room
 
-An autonomous artwork. An artist looks through your webcam every 15 seconds and changes a different room: a small, foggy, late-1990s 3D world.
+An autonomous artwork. An artist looks through your webcam, rebuilds your room as a late-1990s game level, and then keeps altering it. The camera picture is projected live onto the rebuilt walls and furniture.
 
 ## Run it (Windows)
 
@@ -20,9 +20,9 @@ The controls hide after a few seconds. Move the mouse to bring them back.
 
 ## Privacy
 
-- **Demo:** the camera picture never leaves the browser. The sky, mountains and textures are drawn from it inside the page.
+- **Demo:** the camera picture never leaves the browser. The room is rebuilt from it inside the page.
 - **Live AI:** one 320 x 240 picture per look goes to Anthropic. The app never saves pictures.
-- Tiny, blocky pieces of the picture appear on screen in the sky and on objects.
+- The room and the people in it appear on screen, blocky but recognisable. They are not saved; only the position and size of things are.
 - Pausing turns the camera off. The app only answers to this computer, not to others on the network.
 
 ## What it remembers
@@ -34,7 +34,7 @@ The controls hide after a few seconds. Move the mouse to bring them back.
 | File | Job |
 |---|---|
 | `server.js` | Runs everything, keeps the key, enforces the daily limit |
-| `world.js` | The world and its six commands: create, remove, move, resize, recolor, environment |
+| `world.js` | Turns what was seen into a 3D room, and holds the artist's commands: create, copy, remove, move, turn, resize, recolor, animate, environment |
 | `artist-brief.js` | The artist's character and instructions |
 | `ai-artist.js` | The AI request |
 | `demo-artist.js` | The free, simulated artist |

@@ -29,7 +29,7 @@ test('sends the picture, the world and the key; returns the decision', async () 
   assert.equal((await ask()).thought, 'hello');
   assert.equal(seen.headers.authorization, 'Bearer my-key');
   assert.equal(seen.body.messages[0].content[0].source.data, '/9j/AAAA');
-  assert.match(seen.body.messages[0].content[1].text, /first-stone: crystal/);
+  assert.match(seen.body.messages[0].content[1].text, /not rebuilt the room yet/);
 });
 
 test('problems become clear messages, and are never retried', async () => {

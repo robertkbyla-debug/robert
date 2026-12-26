@@ -9,6 +9,13 @@ const context = canvas.getContext('2d', { willReadFrequently: true });
 let stream = null;
 let previous = null;
 
+// Fills a 4:3 canvas from the middle of the video, whatever the webcam's shape.
+function cover(target, { width, height }) {
+  const scale = Math.max(width / video.videoWidth, height / video.videoHeight);
+  const w = video.videoWidth * scale, h = video.videoHeight * scale;
+  target.drawImage(video, (width - w) / 2, (height - h) / 2, w, h);
+}
+
 export async function openCamera() {
   closeCamera();
   stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
@@ -22,15 +29,15 @@ export function closeCamera() {
   video.srcObject = null;
 }
 
-// A tiny frame for the scenery (sky and mountains). It never leaves the page.
-export const PEEK = { width: 48, height: 36 };
+// The live frame that is projected onto the rebuilt room. It never leaves the page.
+export const PEEK = { width: 160, height: 120 };
 const small = document.createElement('canvas');
 small.width = PEEK.width;
 small.height = PEEK.height;
 const smallContext = small.getContext('2d', { willReadFrequently: true });
 export function peek() {
   if (stream?.getVideoTracks()[0]?.readyState !== 'live' || !video.videoWidth) return null;
-  smallContext.drawImage(video, 0, 0, PEEK.width, PEEK.height);
+  cover(smallContext, small);
   return smallContext.getImageData(0, 0, PEEK.width, PEEK.height).data;
 }
 
@@ -55,13 +62,47 @@ function findPalette(pixels) {
   });
 }
 
+// A guess at the room without any AI: patches of similar colour become its furniture.
+function findRoom(data) {
+  const W = 32, H = 24, cells = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const sum = [0, 0, 0];
+    for (let j = 2; j < 10; j += 3) for (let i = 2; i < 10; i += 3) { const p = ((y * 10 + j) * canvas.width + x * 10 + i) * 4; for (let k = 0; k < 3; k++) sum[k] += data[p + k] / 9; }
+    cells.push(sum);
+  }
+  const alike = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+  const patch = new Array(W * H).fill(-1), found = [];
+  for (let start = 0; start < W * H; start++) {
+    if (patch[start] >= 0) continue;
+    const p = { cells: 0, x0: W, y0: H, x1: 0, y1: 0 }, queue = [start], mean = [...cells[start]];
+    patch[start] = found.length;
+    while (queue.length) {
+      const c = queue.pop(), x = c % W, y = Math.floor(c / W);
+      p.cells++; p.x0 = Math.min(p.x0, x); p.x1 = Math.max(p.x1, x + 1); p.y0 = Math.min(p.y0, y); p.y1 = Math.max(p.y1, y + 1);
+      for (let k = 0; k < 3; k++) mean[k] += (cells[c][k] - mean[k]) / p.cells;
+      for (const [ok, next] of [[x > 0, c - 1], [x < W - 1, c + 1], [y > 0, c - W], [y < H - 1, c + W]]) {
+        if (ok && patch[next] < 0 && alike(cells[next], cells[c]) < 48 && alike(cells[next], mean) < 100) { patch[next] = found.length; queue.push(next); }
+      }
+    }
+    found.push(p);
+  }
+  const floor = 0.76;
+  const things = found
+    .filter((p) => (p.x0 > 0 && p.x1 < W) || p.y1 - p.y0 < H * 0.4) // tall patches at the edge are side walls
+    .filter((p) => p.y1 < H || (p.x0 > 0 && p.x1 < W)) // patches in the bottom corners are floor
+    .filter((p) => p.cells >= 6 && p.x1 - p.x0 < W * 0.6 && p.y1 - p.y0 < H * 0.9 && p.cells > (p.x1 - p.x0) * (p.y1 - p.y0) * 0.35)
+    .sort((a, b) => b.cells - a.cells).slice(0, 10)
+    .map((p, i) => {
+      const standing = p.y1 / H > floor;
+      return { id: `thing-${i + 1}`, shape: 'box', box: [p.x0 / W, p.y0 / H, p.x1 / W, p.y1 / H], standing, depth: standing ? 0.35 : 0.92, thickness: standing ? 0.45 : 0.15 };
+    });
+  return { floor, ceiling: 0.1, left: 0.14, right: 0.86, things };
+}
+
 // One look: a small JPEG for the AI, and a few plain measurements for the free demo artist.
 export async function glimpse() {
   if (stream?.getVideoTracks()[0]?.readyState !== 'live' || !video.videoWidth) return null;
-  const scale = Math.max(canvas.width / video.videoWidth, canvas.height / video.videoHeight);
-  const w = video.videoWidth * scale, h = video.videoHeight * scale;
-  context.drawImage(video, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
-
+  cover(context, canvas);
   const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
   const greys = [], pixels = [];
   let r = 0, g = 0, b = 0, change = 0;
@@ -75,13 +116,13 @@ export async function glimpse() {
   previous = greys;
   const n = greys.length;
   return {
-    pixels: data, width: canvas.width, height: canvas.height, // for the textures on screen; stays in the page
     image: canvas.toDataURL('image/jpeg', 0.6).split(',')[1],
     sense: {
       brightness: (r + g + b) / (765 * n),
       hue: (Math.atan2(Math.sqrt(3) * (g - b), 2 * r - g - b) * 180 / Math.PI + 360) % 360,
       motion: Math.min(1, change / n * 4),
       palette: findPalette(pixels),
+      room: findRoom(data),
     },
   };
 }

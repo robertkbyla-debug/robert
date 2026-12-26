@@ -4,7 +4,7 @@ import path from 'node:path';
 import { parseEnv } from 'node:util';
 import { spawn } from 'node:child_process';
 import { createServer as createVite } from 'vite';
-import { applyCommands } from './world.js';
+import { perform } from './world.js';
 import { demoDecision } from './demo-artist.js';
 import { aiDecision, ArtistError, MODEL } from './ai-artist.js';
 import { loadWorld, saveWorld, requestsToday, countRequest } from './store.js';
@@ -34,7 +34,7 @@ function status() {
 function checkSense(s) {
   const ok = s && ['brightness', 'hue', 'motion'].every((k) => Number.isFinite(s[k]));
   const palette = Array.isArray(s?.palette) && s.palette.length === 5 && s.palette.every((c) => /^#[0-9a-f]{6}$/.test(c)) ? s.palette : undefined;
-  return ok ? { palette, brightness: Math.min(1, Math.max(0, s.brightness)), hue: ((s.hue % 360) + 360) % 360, motion: Math.min(1, Math.max(0, s.motion)) } : null;
+  return ok ? { palette, room: s.room ?? null, brightness: Math.min(1, Math.max(0, s.brightness)), hue: ((s.hue % 360) + 360) % 360, motion: Math.min(1, Math.max(0, s.motion)) } : null;
 }
 
 async function decide({ mode, image, sense }) {
@@ -56,15 +56,11 @@ async function cycle(body) {
   busy = true;
   try {
     const decision = await decide(body);
-    const next = structuredClone(world);
-    const { applied, rejected } = applyCommands(next, decision.commands);
-    const line = (text) => String(text ?? '').slice(0, 300);
-    next.cycle++;
-    next.theme = line(decision.theme);
-    next.history = [...next.history, { time: new Date().toISOString(), artist: body.mode, observation: line(decision.observation), thought: line(decision.thought), applied, rejected }].slice(-20);
+    const next = perform(world, decision, body.mode);
     saveWorld(next);
     world = next;
-    console.log(`#${world.cycle} [${body.mode}] ${line(decision.thought)} (${applied.length} changes${rejected.length ? `, refused: ${rejected.join('; ')}` : ''})`);
+    const { thought, applied, rejected } = world.history.at(-1);
+    console.log(`#${world.cycle} [${body.mode}] ${thought} (${applied.length} changes${rejected.length ? `, refused: ${rejected.join('; ')}` : ''})`);
   } finally { busy = false; }
 }
 
@@ -88,11 +84,13 @@ const origins = hosts.map((h) => `http://${h}`);
 // Vite serves the browser code and three.js. Its live-editing features are off: this has to run for hours undisturbed.
 const client = path.join(import.meta.dirname, 'client');
 const modules = path.join(import.meta.dirname, 'node_modules');
+const shared = path.join(path.dirname(client), 'world.js');
 const vite = await createVite({
   root: client,
   configFile: false, appType: 'custom', logLevel: 'warn',
   cacheDir: path.join(modules, '.vite'),
-  server: { middlewareMode: true, hmr: false, ws: false, watch: null, fs: { allow: [client, modules] } },
+  server: { middlewareMode: true, hmr: false, ws: false, watch: null, fs: { allow: [client, modules, shared] } },
+  resolve: { alias: { './world.js': shared } }, // the page and the server use the same rules
   optimizeDeps: { include: ['three'] },
 });
 

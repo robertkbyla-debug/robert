@@ -35,7 +35,6 @@ async function look() {
     const seen = await glimpse();
     if (!running) return;
     if (mode === 'live' && !seen) { stop('The camera stopped. Press Resume to reconnect it.'); return; }
-    if (seen) scene.wear(seen);
     say('looking');
     // The picture itself only leaves the browser in live mode.
     const body = mode === 'live' ? { mode, image: seen.image, sense: seen.sense } : { mode, sense: seen?.sense };

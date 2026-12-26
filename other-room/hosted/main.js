@@ -2,7 +2,7 @@
 // Claude is only ever asked after a click: one look becomes a sequence of changes, played one by one.
 import { createScene } from './scene.js';
 import { openCamera, closeCamera, glimpse, peek } from './camera.js';
-import { applyCommands, newWorld, SHAPES, MOTIONS } from './world.js';
+import { perform, newWorld, SHAPES, MOTIONS } from './world.js';
 import { demoDecision } from './demo-artist.js';
 import { BRIEF, describeWorld } from './artist-brief.js';
 
@@ -15,8 +15,9 @@ const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 function recall(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
 function remember(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage is off: carry on without it */ } }
 
-const saved = recall('other-room-world');
-let world = Array.isArray(saved?.objects) && Array.isArray(saved?.history) && saved.environment ? saved : newWorld();
+const SAVE = 'other-room-world-2'; // worlds from before the room was rebuilt had another form
+const saved = recall(SAVE);
+let world = Array.isArray(saved?.objects) && Array.isArray(saved?.history) && saved.environment && saved.room ? saved : newWorld();
 let sample = null;
 let scene;
 let mode = 'demo';
@@ -27,17 +28,11 @@ let timer;
 
 const say = (text) => { $('status').textContent = `${mode === 'demo' ? 'Demo' : 'Claude'}: ${text}`; };
 
-function perform(decision) {
-  const next = structuredClone(world);
-  const { applied, rejected } = applyCommands(next, decision.commands);
-  const line = (text) => String(text ?? '').slice(0, 300);
-  next.cycle++;
-  next.theme = line(decision.theme);
-  next.history = [...next.history, { time: new Date().toISOString(), artist: mode, observation: line(decision.observation), thought: line(decision.thought), applied, rejected }].slice(-20);
-  world = next;
-  remember('other-room-world', world);
+function act(decision) {
+  world = perform(world, decision, mode);
+  remember(SAVE, world);
   scene.show(world);
-  $('subtitle').textContent = line(decision.thought);
+  $('subtitle').textContent = world.history.at(-1).thought;
 }
 
 async function tick() {
@@ -45,30 +40,32 @@ async function tick() {
   if (mode === 'demo') {
     const seen = await glimpse();
     if (!running) return;
-    if (seen) scene.wear(seen);
-    perform(demoDecision(world, seen?.sense));
+    act(demoDecision(world, seen?.sense));
     say(seen ? 'watching' : 'dreaming without a camera');
   } else if (plan.length) {
-    perform(plan.shift());
+    act(plan.shift());
     say(plan.length ? `${plan.length} more changes to come` : 'finished. Press Look again when you want it to see the room');
   }
 }
 
-const REPLY = `This time, one glimpse has to last. Plan a performance of exactly ${STEPS} steps, played ${STEP_MS / 1000} seconds apart. Let it develop, turn, and end somewhere it did not begin. Each step has 1 to 4 commands, and later steps may use objects that earlier steps created.
+const REPLY = `This time, one glimpse has to last. First give the room as you read it from the picture. It replaces the furniture (what you invented or copied before stays). Then plan a performance of exactly ${STEPS} steps, played ${STEP_MS / 1000} seconds apart. In step 1 the room is simply shown, with no commands or one small wrongness. Then let it develop, turn, and end somewhere it did not begin. Each later step has 1 to 4 commands, using your ids from the room or from earlier steps.
 
 Reply with only this JSON:
-{"observation": "...", "theme": "...", "steps": [{"thought": "...", "commands": [...]}]}
+{"observation": "...", "theme": "...", "room": {"floor": 0.76, "ceiling": 0.1, "left": 0.15, "right": 0.85, "things": [{"id":"sofa","shape":"box","box":[0.1,0.55,0.5,0.85],"standing":true,"depth":0.6,"thickness":0.5}]}, "steps": [{"thought": "...", "commands": [...]}]}
 - observation: one short sentence on what the glimpse felt like.
 - theme: your current obsession in a few words.
 - thought: one short, plain, strange sentence shown on screen, about what you are doing and why. No art-world jargon.
 
 Every command is one of these, with every field present:
 {"action":"create","id":"salt-tower-2","shape":"box","position":{"x":0,"y":0,"z":0},"size":{"x":2,"y":6,"z":2},"rotation":{"x":0,"y":0,"z":0},"color":"#a1b2c3","glow":false,"motion":"still"}
+{"action":"copy","id":"sofa-2","of":"sofa","position":{"x":0,"y":0,"z":0}}
 {"action":"remove","id":"..."}
 {"action":"move","id":"...","position":{"x":0,"y":0,"z":0}}
+{"action":"turn","id":"...","rotation":{"x":0,"y":30,"z":0}}
+{"action":"animate","id":"...","motion":"float"}
 {"action":"resize","id":"...","size":{"x":2,"y":6,"z":2}}
 {"action":"recolor","id":"...","color":"#a1b2c3"}
-{"action":"environment","sky":"#...","horizon":"#...","ground":"#...","light":"#...","intensity":1.5,"fog":0.4}
+{"action":"environment","sky":"#...","horizon":"#...","light":"#...","intensity":1.5,"fog":0.4}
 shape is one of ${SHAPES.join(', ')}. motion is one of ${MOTIONS.join(', ')}.`;
 
 const PROBLEMS = {
@@ -102,7 +99,6 @@ async function askClaude() {
     const seen = await glimpse();
     if (!seen) throw { code: 'no_camera' };
     if (call.signal.aborted) return;
-    scene.wear(seen);
     const picture = new Blob([Uint8Array.from(atob(seen.image), (c) => c.charCodeAt(0))], { type: 'image/jpeg' });
     say('thinking about one picture. This can take a minute or two');
     looksToday(1);
@@ -110,7 +106,7 @@ async function askClaude() {
     if (call.signal.aborted) return;
     const steps = Array.isArray(answer?.steps) ? answer.steps.slice(0, STEPS) : [];
     if (!steps.length) throw { code: 'invalid_json' };
-    plan = steps.map((step) => ({ observation: answer.observation, theme: answer.theme, thought: step?.thought, commands: step?.commands }));
+    plan = steps.map((step, i) => ({ room: i === 0 ? answer.room : null, observation: answer.observation, theme: answer.theme, thought: step?.thought, commands: step?.commands }));
     beat();
   } catch (error) {
     closeCamera();
@@ -158,7 +154,7 @@ function stop() {
   say('paused, camera off');
 }
 
-// The sky and mountains follow the camera inside this page. Nothing here is sent anywhere.
+// The rebuilt room shows the live camera inside this page. Nothing here is sent anywhere.
 setInterval(() => { if (running && !document.hidden) scene.follow(peek()); }, 200);
 
 $('start').onclick = start;
@@ -189,7 +185,7 @@ sample = await window.claude?.use('sample').catch(() => null) ?? null;
 const limits = await sample?.limits().catch(() => null);
 if (limits?.images) {
   $('mode-claude').disabled = false;
-  $('claude-note').textContent = `makes ${STEPS} changes over two minutes from one picture, sent when you press Start. The camera stays on so the sky can follow the room, but nothing else is sent. Uses your normal Claude limits, at most ${LOOKS_PER_DAY} looks a day`;
+  $('claude-note').textContent = `makes ${STEPS} changes over two minutes from one picture, sent when you press Start. The camera stays on so the rebuilt room stays live, but nothing else is sent. Uses your normal Claude limits, at most ${LOOKS_PER_DAY} looks a day`;
   if (recall('other-room-mode') === 'claude' && !$('menu').hidden) $('mode-claude').checked = true;
 } else {
   $('claude-note').textContent = 'not available in this view. Try opening the page on claude.ai in Chrome or Edge';

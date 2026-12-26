@@ -7,12 +7,13 @@ export const MODEL = 'claude-haiku-5-5';
 
 const SYSTEM = `${BRIEF}
 
-Use 1 to ${MAX_COMMANDS} commands.
+If the room is not rebuilt yet, or the glimpse shows it has clearly changed, give room. Otherwise set room to null, so that your changes stay. After giving room, use at most 2 commands; otherwise 1 to ${MAX_COMMANDS}.
 
 Reply with:
 - observation: one short sentence on what the glimpse felt like.
 - thought: one short, plain, strange sentence that is shown on screen, about what you are doing and why. No art-world jargon.
 - theme: your current obsession in a few words.
+- room: the room as you read it from the picture, or null.
 - commands: your changes, in order.`;
 
 const obj = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
@@ -24,16 +25,23 @@ const SCHEMA = obj({
   observation: str,
   thought: str,
   theme: str,
+  room: { anyOf: [{ type: 'null' }, obj({
+    floor: num, ceiling: num, left: num, right: num,
+    things: { type: 'array', items: obj({ id: str, shape: { type: 'string', enum: SHAPES }, box: { type: 'array', items: num }, standing: { type: 'boolean' }, depth: num, thickness: num }) },
+  })] },
   commands: {
     type: 'array',
     items: {
       anyOf: [
         act('create', { id: str, shape: { type: 'string', enum: SHAPES }, position: xyz, size: xyz, rotation: xyz, color: str, glow: { type: 'boolean' }, motion: { type: 'string', enum: MOTIONS } }),
+        act('copy', { id: str, of: str, position: xyz }),
         act('remove', { id: str }),
+        act('turn', { id: str, rotation: xyz }),
+        act('animate', { id: str, motion: { type: 'string', enum: MOTIONS } }),
         act('move', { id: str, position: xyz }),
         act('resize', { id: str, size: xyz }),
         act('recolor', { id: str, color: str }),
-        act('environment', { sky: str, horizon: str, ground: str, light: str, intensity: num, fog: num }),
+        act('environment', { sky: str, horizon: str, light: str, intensity: num, fog: num }),
       ],
     },
   },
