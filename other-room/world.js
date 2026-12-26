@@ -3,8 +3,10 @@
 
 export const SHAPES = ['box', 'sphere', 'cone', 'cylinder', 'pyramid', 'crystal', 'ring', 'arch'];
 export const MOTIONS = ['still', 'spin', 'float'];
-export const MAX_OBJECTS = 40;
 export const MAX_THINGS = 14; // pieces of furniture and so on, found in the picture
+export const MAX_INVENTED = 16; // copies and new objects
+export const MAX_ALTERED = 3; // furniture that may differ from the real room at once, so the room stays recognisable
+export const MAX_OBJECTS = MAX_THINGS + MAX_INVENTED;
 export const MAX_COMMANDS = 8;
 
 export function newWorld() {
@@ -45,7 +47,7 @@ function find(world, id) {
 function freshId(world, id) {
   if (typeof id !== 'string' || !/^[a-z0-9-]{1,32}$/.test(id)) throw new Error('id must be short, lowercase, with dashes');
   if (world.objects.some((o) => o.id === id)) throw new Error('that id already exists');
-  if (world.objects.length >= MAX_OBJECTS) throw new Error('the world is full; remove something first');
+  if (world.objects.filter((o) => !o.found).length >= MAX_INVENTED) throw new Error('too many copies and inventions; remove one first');
   return id;
 }
 // "home" is where an object was first seen. Its skin is the part of the camera picture at that place,
@@ -91,7 +93,7 @@ export function setRoom(world, seen) {
     room = { floor: number(seen?.floor, 0.6, 0.95, 'floor'), ceiling: number(seen?.ceiling, -0.2, 0.4, 'ceiling'), left: number(seen?.left, 0, 0.45, 'left'), right: number(seen?.right, 0.55, 1, 'right'), seen: true };
   } catch (error) { return { applied, rejected: [`room: ${error.message}`] }; }
   world.room = room;
-  const invented = world.objects.filter((o) => !o.found).slice(-(MAX_OBJECTS - MAX_THINGS));
+  const invented = world.objects.filter((o) => !o.found).slice(-MAX_INVENTED);
   world.objects = [];
   for (const thing of (Array.isArray(seen.things) ? seen.things : []).slice(0, MAX_THINGS)) {
     try { world.objects.push(build(room, thing, freshId(world, thing?.id))); } catch (error) { rejected.push(`thing ${String(thing?.id).slice(0, 32)}: ${error.message}`); }
@@ -102,6 +104,20 @@ export function setRoom(world, seen) {
 }
 
 // ---- The artist's commands ----
+const same = (a, b) => a.x === b.x && a.y === b.y && a.z === b.z;
+export const isAltered = (o) => o.motion !== 'still' || o.color !== '#ffffff' || !same(o.position, o.home.position) || !same(o.size, o.home.size) || !same(o.rotation, o.home.rotation);
+
+// Finds an object the artist wants to change. Most of the furniture has to stay as it really is.
+function change(world, id) {
+  const o = find(world, id);
+  if (o.found && !isAltered(o) && world.objects.filter((other) => other.found && isAltered(other)).length >= MAX_ALTERED) {
+    throw new Error(`only ${MAX_ALTERED} pieces of furniture may differ from the real room; restore one first`);
+  }
+  return o;
+}
+// Furniture can shrink to half or grow to double, and no further.
+const nearHome = ({ home }, s) => size(Object.fromEntries(['x', 'y', 'z'].map((k) => [k, clamp(s[k], home.size[k] / 2, home.size[k] * 2)])));
+
 const ACTIONS = {
   create(world, c) {
     world.objects.push(settle({
@@ -119,12 +135,17 @@ const ACTIONS = {
     const { found, ...original } = structuredClone(find(world, c.of));
     world.objects.push({ ...original, position: position(c.position), id: freshId(world, c.id) });
   },
-  remove(world, c) { const o = find(world, c.id); world.objects = world.objects.filter((other) => other !== o); },
-  move(world, c) { const o = find(world, c.id); o.position = position(c.position); },
-  turn(world, c) { const o = find(world, c.id); o.rotation = rotation(c.rotation); },
-  resize(world, c) { const o = find(world, c.id); o.size = size(c.size); },
-  recolor(world, c) { const o = find(world, c.id); o.color = color(c.color); },
-  animate(world, c) { const o = find(world, c.id); o.motion = oneOf(c.motion, MOTIONS, 'motion'); },
+  remove(world, c) {
+    const o = find(world, c.id);
+    if (o.found) throw new Error('furniture from the real room cannot be removed');
+    world.objects = world.objects.filter((other) => other !== o);
+  },
+  restore(world, c) { const o = find(world, c.id); Object.assign(o, structuredClone(o.home), { color: '#ffffff', motion: 'still' }); },
+  move(world, c) { const o = change(world, c.id); o.position = position(c.position); },
+  turn(world, c) { const o = change(world, c.id); o.rotation = rotation(c.rotation); },
+  resize(world, c) { const o = change(world, c.id); o.size = o.found ? nearHome(o, size(c.size)) : size(c.size); },
+  recolor(world, c) { const o = change(world, c.id); o.color = color(c.color); },
+  animate(world, c) { const o = change(world, c.id); o.motion = oneOf(c.motion, MOTIONS, 'motion'); },
   environment(world, c) {
     world.environment = {
       sky: color(c.sky, 'sky'), horizon: color(c.horizon, 'horizon'), light: color(c.light, 'light'),

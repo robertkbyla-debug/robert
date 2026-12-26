@@ -1,6 +1,6 @@
 # The Other Room
 
-An autonomous artwork. An artist looks through your webcam, rebuilds your room as a late-1990s game level, and then keeps altering it. The camera picture is projected live onto the rebuilt walls and furniture.
+An autonomous artwork. An artist looks through your webcam, rebuilds your room as a late-1990s game level, and then carries out one clear idea in it at a time. Most of the furniture always stays as it really is. The camera picture is projected live onto the rebuilt walls and furniture.
 
 ## Run it (Windows)
 
@@ -34,7 +34,7 @@ The controls hide after a few seconds. Move the mouse to bring them back.
 | File | Job |
 |---|---|
 | `server.js` | Runs everything, keeps the key, enforces the daily limit |
-| `world.js` | Turns what was seen into a 3D room, and holds the artist's commands: create, copy, remove, move, turn, resize, recolor, animate, environment |
+| `world.js` | Turns what was seen into a 3D room, and holds the artist's commands: create, copy, remove, restore, move, turn, resize, recolor, animate, environment |
 | `artist-brief.js` | The artist's character and instructions |
 | `ai-artist.js` | The AI request |
 | `demo-artist.js` | The free, simulated artist |

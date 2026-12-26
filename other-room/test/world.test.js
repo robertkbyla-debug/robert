@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyCommands, newWorld, perform, setRoom, MAX_OBJECTS } from '../world.js';
+import { applyCommands, newWorld, perform, setRoom, isAltered, MAX_ALTERED, MAX_INVENTED, MAX_OBJECTS } from '../world.js';
 import { demoDecision } from '../demo-artist.js';
 
 const v = (x, y, z) => ({ x, y, z });
@@ -58,16 +58,33 @@ test('extreme numbers are clamped and the world cannot overfill', () => {
   applyCommands(w, [create('far', { position: v(900, 900, 900), size: v(999, 999, 0) })]);
   assert.deepEqual([w.objects[0].position, w.objects[0].size], [v(32, 30, 22), v(44, 32, 0.3)]);
   for (let i = 0; i < 100; i++) applyCommands(w, [create(`n-${i}`)]);
-  assert.equal(w.objects.length, MAX_OBJECTS);
+  assert.equal(w.objects.length, MAX_INVENTED);
   setRoom(w, ROOM);
   assert.ok(w.objects.length <= MAX_OBJECTS);
 });
 
+test('the real room stays recognisable', () => {
+  const w = newWorld(), sofa = ROOM.things[0];
+  setRoom(w, { ...ROOM, things: [1, 2, 3, 4, 5].map((i) => ({ ...sofa, id: `s-${i}` })) });
+  const move = (i) => applyCommands(w, [{ action: 'move', id: `s-${i}`, position: v(0, 9, 0) }]).rejected.length;
+  assert.deepEqual([1, 2, 3, 4].map(move), [0, 0, 0, 1]);
+  assert.equal(applyCommands(w, [{ action: 'remove', id: 's-5' }]).rejected.length, 1);
+  applyCommands(w, [{ action: 'resize', id: 's-1', size: v(40, 30, 30) }]);
+  assert.ok(Math.abs(w.objects[0].size.y - w.objects[0].home.size.y * 2) < 0.02);
+  applyCommands(w, [{ action: 'restore', id: 's-1' }]);
+  assert.equal(isAltered(w.objects[0]), false);
+  assert.equal(move(4), 0);
+});
+
 test('the demo artist only ever makes valid decisions', () => {
   let w = newWorld();
+  const themes = new Set();
   for (let i = 0; i < 500; i++) {
     const palette = ['#000000', '#332211', '#776655', '#aa9988', '#ffffff'];
     w = perform(w, demoDecision(w, i % 2 ? { brightness: Math.random(), motion: Math.random(), palette, room: ROOM } : null), 'demo');
     assert.deepEqual(w.history.at(-1).rejected, []);
+    assert.ok(w.objects.filter((o) => o.found && isAltered(o)).length <= MAX_ALTERED);
+    themes.add(w.theme.replace(/ of .*/, ''));
   }
+  for (const idea of ['staircase', 'family', 'leaving']) assert.ok(themes.has(`demo: ${idea}`), idea);
 });

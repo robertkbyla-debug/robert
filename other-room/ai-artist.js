@@ -11,8 +11,8 @@ If the room is not rebuilt yet, or the glimpse shows it has clearly changed, giv
 
 Reply with:
 - observation: one short sentence on what the glimpse felt like.
-- thought: one short, plain, strange sentence that is shown on screen, about what you are doing and why. No art-world jargon.
-- theme: your current obsession in a few words.
+- thought: one short, plain, strange sentence that is shown on screen. A viewer who reads it should understand what you just changed and why. No art-world jargon.
+- theme: your current intention, in one plain sentence. Repeat it unchanged until it is finished.
 - room: the room as you read it from the picture, or null.
 - commands: your changes, in order.`;
 
@@ -36,6 +36,7 @@ const SCHEMA = obj({
         act('create', { id: str, shape: { type: 'string', enum: SHAPES }, position: xyz, size: xyz, rotation: xyz, color: str, glow: { type: 'boolean' }, motion: { type: 'string', enum: MOTIONS } }),
         act('copy', { id: str, of: str, position: xyz }),
         act('remove', { id: str }),
+        act('restore', { id: str }),
         act('turn', { id: str, rotation: xyz }),
         act('animate', { id: str, motion: { type: 'string', enum: MOTIONS } }),
         act('move', { id: str, position: xyz }),

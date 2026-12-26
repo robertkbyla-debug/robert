@@ -48,7 +48,7 @@ async function tick() {
   }
 }
 
-const REPLY = `This time, one glimpse has to last. First give the room as you read it from the picture. It replaces the furniture (what you invented or copied before stays). Then plan a performance of exactly ${STEPS} steps, played ${STEP_MS / 1000} seconds apart. In step 1 the room is simply shown, with no commands or one small wrongness. Then let it develop, turn, and end somewhere it did not begin. Each later step has 1 to 4 commands, using your ids from the room or from earlier steps.
+const REPLY = `This time, one glimpse has to last. First give the room as you read it from the picture. It replaces the furniture (what you invented or copied before stays). Then plan a performance of exactly ${STEPS} steps, played ${STEP_MS / 1000} seconds apart. All steps carry out one intention, which is the theme. In step 1 the room is simply shown, with no commands, and its thought says what you noticed. Then the intention develops step by step to a clear end, and the last step lets it be seen whole. Each later step has 1 to 4 commands, using your ids from the room or from earlier steps.
 
 Reply with only this JSON:
 {"observation": "...", "theme": "...", "room": {"floor": 0.76, "ceiling": 0.1, "left": 0.15, "right": 0.85, "things": [{"id":"sofa","shape":"box","box":[0.1,0.55,0.5,0.85],"standing":true,"depth":0.6,"thickness":0.5}]}, "steps": [{"thought": "...", "commands": [...]}]}
@@ -60,6 +60,7 @@ Every command is one of these, with every field present:
 {"action":"create","id":"salt-tower-2","shape":"box","position":{"x":0,"y":0,"z":0},"size":{"x":2,"y":6,"z":2},"rotation":{"x":0,"y":0,"z":0},"color":"#a1b2c3","glow":false,"motion":"still"}
 {"action":"copy","id":"sofa-2","of":"sofa","position":{"x":0,"y":0,"z":0}}
 {"action":"remove","id":"..."}
+{"action":"restore","id":"..."}
 {"action":"move","id":"...","position":{"x":0,"y":0,"z":0}}
 {"action":"turn","id":"...","rotation":{"x":0,"y":30,"z":0}}
 {"action":"animate","id":"...","motion":"float"}
