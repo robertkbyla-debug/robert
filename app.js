@@ -241,7 +241,8 @@
     const host = $("#ticker");
     host.parentElement.hidden = !qs.length;
     if (!qs.length) return;
-    const items = qs.map((q) => `${q.text} — ${q.author || "unknown"}`);
+    const short = qs.filter((q) => q.text.length <= 120); // long passages stay off the ticker
+    const items = (short.length ? short : qs).map((q) => `${q.text} — ${q.author || "Unattributed"}`);
     const spans = () => items.map((t) => el("span", { text: t }));
     host.replaceChildren(...spans(), ...spans()); // doubled for a seamless loop
     const chars = items.join("").length;
@@ -398,7 +399,7 @@
   }
 
   // ── Words ─────────────────────────────────────────────────
-  let current = 0;
+  let current = Math.floor(Math.random() * Math.max(1, (SITE.quotes || []).length)); // open on a random quote
   function showQuote(i, animate = true) {
     const qs = allOf("quotes");
     const stage = $("#stage");
@@ -407,11 +408,13 @@
     current = (i + qs.length) % qs.length;
     const q = qs[current];
     const paint = () => {
-      $("#stage-text").textContent = q.text;
-      $("#stage-author").textContent = [q.author || "Unknown", q.source].filter(Boolean).join(" — ");
+      const text = $("#stage-text");
+      text.textContent = q.text;
+      text.className = q.text.length > 220 ? "long" : q.text.length > 110 ? "mid" : "";
+      $("#stage-author").textContent = [(q.author || "Unattributed") + (q.mark || ""), q.source].filter(Boolean).join(" — ");
       $("#stage-count").textContent = `${pad(current + 1)} / ${pad(qs.length)}`;
       stage.classList.remove("swap");
-      $$(".quote-list li").forEach((li, n) => li.classList.toggle("on", n === current));
+      $$(".quote-list li:not(.q-group)").forEach((li, n) => li.classList.toggle("on", n === current));
     };
     if (!animate) return paint();
     stage.classList.add("swap");
@@ -429,7 +432,7 @@
         el("span", { class: "qn", text: pad(i + 1) }),
         el("span", {},
           el("span", { class: "qt", text: q.text }),
-          el("span", { class: "qa", text: q.author || "Unknown" }),
+          el("span", { class: "qa", text: (q.author || "Unattributed") + (q.mark || "") }),
         ),
       ),
       removeButton("quotes", q),
@@ -448,7 +451,16 @@
     const host = $(`[data-list="${kind}"]`);
     const all = allOf(kind);
     if (kind === "quotes") {
-      host.replaceChildren(...(all.length ? all.map((q, i) => quoteItem(q, i)) : [el("p", { class: "empty", text: emptyText.quotes })]));
+      const nodes = [];
+      let group;
+      all.forEach((q, i) => {
+        if (q.group && q.group !== group) {
+          group = q.group;
+          nodes.push(el("li", { class: "q-group", text: group }));
+        }
+        nodes.push(quoteItem(q, i));
+      });
+      host.replaceChildren(...(nodes.length ? nodes : [el("p", { class: "empty", text: emptyText.quotes })]));
       return observeReveals(host);
     }
     const matches = filtered(kind, all);
@@ -527,7 +539,7 @@
       ["link", "Link"], ["tags", "Tags, comma separated"],
     ],
     quotes: [
-      ["text", "Quote", true, true], ["author", "Who said it"], ["source", "Source (book, film, song…)"],
+      ["text", "Quote", true, true], ["group", "Group (e.g. On making art)"], ["author", "Who said it"], ["source", "Source (book, film, song…)"],
     ],
   };
   const TITLES = { artists: "New artist", winemakers: "New winemaker", quotes: "New quote" };
