@@ -17,7 +17,7 @@ The design takes its cues from contemporary art magazines (*Flash Art*, *Spike*,
 - **Cover:** a wordmark sized to fill the page width, a table of contents, and a generated artwork. Click the artwork to redraw it.
 - **Artists:** a numbered list. Hover over a name to see its artwork follow your cursor, and click to open the full entry.
 - **Winemakers:** grouped under your own headings (set with `group` in `data.js`), with a search box. Each card is headed by its place in big type and turns red on hover.
-- **Words:** an inverted black section that opens on a random quote; long passages get smaller type. The list below is grouped by `group`, and the short quotes scroll in the red ticker at the top. A `mark` (e.g. † or ‡) is shown after the author.
+- **Words:** an inverted black section that opens on a random quote; long passages get smaller type. The list below is grouped by `group`, and the short quotes scroll in the red ticker at the top. A `mark` after the author shows how far the attribution is checked: † no original source found (treat as "attributed to"), ‡ not yet checked. A key under the quotes explains them.
 
 Every artist gets their own artwork, generated from their name in one of four styles: halftone dots, bars, a giant initial, or a sliced disc. To change the accent color, edit `--signal` at the top of `styles.css`.
 

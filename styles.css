@@ -469,6 +469,18 @@ button { font: inherit; color: inherit; cursor: pointer; }
   color: var(--signal);
 }
 .quote-list .q-group:first-child { margin-top: 0; }
+.mark { color: var(--signal); margin-left: 1px; cursor: help; }
+.quote-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 40px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+  color: var(--grey);
+}
+.quote-key b { color: var(--signal); font-weight: 600; margin-right: 4px; }
 .quote-list button {
   display: grid;
   grid-template-columns: 34px 1fr;

@@ -411,7 +411,7 @@
       const text = $("#stage-text");
       text.textContent = q.text;
       text.className = q.text.length > 220 ? "long" : q.text.length > 110 ? "mid" : "";
-      $("#stage-author").textContent = [(q.author || "Unattributed") + (q.mark || ""), q.source].filter(Boolean).join(" — ");
+      $("#stage-author").replaceChildren(...byline(q), q.source ? ` — ${q.source}` : "");
       $("#stage-count").textContent = `${pad(current + 1)} / ${pad(qs.length)}`;
       stage.classList.remove("swap");
       $$(".quote-list li:not(.q-group)").forEach((li, n) => li.classList.toggle("on", n === current));
@@ -420,6 +420,14 @@
     stage.classList.add("swap");
     setTimeout(paint, 250);
   }
+
+  // How far an attribution has been checked (see the key under the quotes).
+  const MARKS = {
+    "†": "No original source found: treat as “attributed to”",
+    "‡": "Attribution not yet checked",
+  };
+  const markEl = (m) => m && el("span", { class: "mark", title: MARKS[m] || "", text: m });
+  const byline = (q) => [q.author || "Unattributed", markEl(q.mark)];
 
   function quoteItem(q, i) {
     return el("li", { class: "reveal" },
@@ -432,7 +440,7 @@
         el("span", { class: "qn", text: pad(i + 1) }),
         el("span", {},
           el("span", { class: "qt", text: q.text }),
-          el("span", { class: "qa", text: (q.author || "Unattributed") + (q.mark || "") }),
+          el("span", { class: "qa" }, ...byline(q)),
         ),
       ),
       removeButton("quotes", q),
@@ -461,6 +469,9 @@
         nodes.push(quoteItem(q, i));
       });
       host.replaceChildren(...(nodes.length ? nodes : [el("p", { class: "empty", text: emptyText.quotes })]));
+      const used = Object.keys(MARKS).filter((m) => all.some((q) => q.mark === m));
+      $("#quote-key").replaceChildren(...used.map((m) => el("span", {}, el("b", { text: m }), ` ${MARKS[m]}.`)));
+      $("#quote-key").hidden = !used.length;
       return observeReveals(host);
     }
     const matches = filtered(kind, all);
