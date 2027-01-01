@@ -14,6 +14,24 @@ window.SITE = {
   intro:
     "A living collection of the painters, makers, winemakers and words that shape how I see. Not a portfolio — a mirror.",
 
+  sanctum: {
+    name: "Team Spring Break",
+    subtitle: "Inner Sanctum",
+    intro: "A loose nod to Spring Breakers. The provocateurs: surreal, against the grain, unafraid of taboo and politics, with the grit of the street.",
+    tape: "Spring break forever",
+    footer: "More to come.",
+    members: [
+      { name: "Pol Taburet", note: "Possessed figures, voodoo and club culture, painted and sculpted with street-level swagger: Guadeloupean spirit worlds meet Paris nightlife." },
+      { name: "Florian Krewer", note: "Young men, dogs and fires in nocturnal streets; queer tenderness and menace with a gritty urban edge." },
+      { name: "Anne Imhof", note: "Durational performances of bored, beautiful bodies behind glass: fashion, violence and surveillance. Golden Lion for 'Faust', 2017." },
+      { name: "Christoph Büchel", note: "Total installations that court scandal: a mosque inside a former church for Iceland in 2015, and a migrant shipwreck displayed at Venice in 2019." },
+      { name: "Paul McCarthy", note: "Ketchup, chocolate and inflatable Santas: American pop icons made abject and obscene." },
+      { name: "Ambera Wellmann", note: "Queer, erotic bodies that melt into one another; desire without a fixed form." },
+      { name: "Theo Triantafyllidis", note: "Game-engine simulations and performances with unruly avatars — orcs, slimes and rioting crowds in virtual worlds." },
+      { name: "Joseph Beuys", note: "Felt, fat and a coyote: shamanic actions and 'social sculpture'. 'I Like America and America Likes Me', 1974." },
+    ],
+  },
+
   artists: [
     {
       name: "Pierre Huyghe",
@@ -1759,6 +1777,14 @@ window.SITE = {
       why: "Immersive installations of film, objects and wordplay; French Pavilion, Venice 2019.",
       link: "https://www.artsy.net/artist/laure-prouvost",
       tags: ["installation", "film", "language"],
+    },
+      {
+      name: "Joseph Beuys",
+      medium: "Sculpture, performance & installation",
+      era: "1921–1986",
+      why: "Felt, fat and shamanic actions; the idea of 'social sculpture' — that everyone is an artist.",
+      link: "https://www.artsy.net/artist/joseph-beuys",
+      tags: ["canon", "conceptual", "performance", "ritual"],
     },
   ],
 
