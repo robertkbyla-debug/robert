@@ -590,7 +590,17 @@
     setTimeout(() => (e.target.textContent = "Copy"), 1500);
   });
   $("#clear-local").addEventListener("click", (e) => {
-    if (!confirm("Remove every entry saved only in this browser?")) return e.preventDefault();
+    // two clicks instead of confirm(), which embedded/hosted pages may block
+    const b = e.currentTarget;
+    if (!b.dataset.armed) {
+      e.preventDefault();
+      b.dataset.armed = "1";
+      b.textContent = "Click again to clear";
+      setTimeout(() => { delete b.dataset.armed; b.textContent = "Clear browser copies"; }, 4000);
+      return;
+    }
+    delete b.dataset.armed;
+    b.textContent = "Clear browser copies";
     local = { artists: [], winemakers: [], quotes: [] };
     saveLocal(local);
     current = 0;
