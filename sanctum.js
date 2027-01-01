@@ -131,6 +131,20 @@
   #sanctum .sb-link{color:var(--sb-pink);text-decoration:none;font-weight:700;font-size:13px;letter-spacing:.06em}
   #sanctum .sb-link:hover{text-decoration:underline}
   #sanctum .sb-foot{margin-top:clamp(28px,4vw,48px);font-size:12px;letter-spacing:.2em;text-transform:uppercase;opacity:.5}
+  @media (max-width:1024px){
+    /* keep the tape clear of the kicker */
+    #sanctum{padding-top:104px}
+    #sanctum .sb-tape{top:22px;right:-40px;transform:rotate(5deg);font-size:11px;padding:8px 60px}
+  }
+  @media (max-width:640px){
+    /* the extra "00" link: tighten the top bar so it stays on screen;
+       on the narrowest phones the links scroll sideways inside the bar */
+    .bar{gap:10px}
+    .bar nav{gap:9px;min-width:0;overflow-x:auto;scrollbar-width:none}
+    .bar nav::-webkit-scrollbar{display:none}
+    .bar nav a{white-space:nowrap;letter-spacing:0;font-size:10px}
+    .bar-btn{flex-shrink:0;padding-left:8px;padding-right:8px}
+  }
   `;
   document.head.append(el("style", { id: "sanctum-style", text: css }));
 
